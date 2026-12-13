@@ -1,5 +1,5 @@
 export const API_BASE =
-  import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8000/app/controller';
+  import.meta.env.VITE_API_BASE || '/app/controller';
 
 export const API_ORIGIN = API_BASE.replace(/\/app\/controller\/?$/, '');
 
@@ -24,7 +24,10 @@ function buildUrl(endpoint, query = null) {
     return rawUrl;
   }
 
-  const url = new URL(rawUrl);
+  const isAbsolute = /^https?:\/\//i.test(rawUrl);
+  const url = isAbsolute
+    ? new URL(rawUrl)
+    : new URL(rawUrl, window.location.origin);
   for (const [key, value] of Object.entries(query)) {
     if (value === null || value === undefined) {
       continue;
@@ -39,7 +42,7 @@ function buildUrl(endpoint, query = null) {
       url.searchParams.set(key, String(value));
     }
   }
-  return url.toString();
+  return isAbsolute ? url.toString() : `${url.pathname}${url.search}`;
 }
 
 async function parseResponse(res) {

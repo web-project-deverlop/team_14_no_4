@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { authStore } from '../stores/auth';
 import LoginView from '../views/auth/LoginView.vue';
 import AdminHomeView from '../views/admin/AdminHomeView.vue';
+import CategoryListView from '../views/admin/CategoryListView.vue';
+import CategoryCreateView from '../views/admin/CategoryCreateView.vue';
 import UserHomeView from '../views/user/UserHomeView.vue';
 import PlaceholderView from '../views/PlaceholderView.vue';
 
@@ -35,28 +37,14 @@ const routes = [
   {
     path: '/admin/categories',
     name: 'admin-categories',
-    component: PlaceholderView,
+    component: CategoryListView,
     meta: { requiresAdmin: true, title: 'Thể loại — Tìm kiếm' },
-    props: {
-      screenId: 'No2',
-      title: '[Admin] Thể loại > Tìm kiếm',
-      milestone: 'T2',
-      assignee: 'Nguyễn Công Việt',
-      description: 'Tìm kiếm, phân trang 10/20 và xóa thể loại sách.',
-    },
   },
   {
     path: '/admin/categories/create',
     name: 'admin-categories-create',
-    component: PlaceholderView,
+    component: CategoryCreateView,
     meta: { requiresAdmin: true, title: 'Thể loại — Đăng ký' },
-    props: {
-      screenId: 'No3',
-      title: '[Admin] Thể loại > Đăng ký',
-      milestone: 'T2',
-      assignee: 'Nguyễn Công Việt',
-      description: 'Đăng ký thể loại mới theo luồng 3 bước (Nhập → Xác nhận → Hoàn tất).',
-    },
   },
   {
     path: '/admin/history',
