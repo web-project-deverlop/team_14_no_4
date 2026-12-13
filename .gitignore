@@ -1,0 +1,22 @@
+# Frontend dependencies & build output
+final-frontend/node_modules/
+final-frontend/dist/
+
+# Environment & local secret configs
+.env
+.env.local
+final-api/app/common/mail_config.local.php
+
+# Batch logs
+final-api/batch/log/*.log
+
+# Uploaded images (keep .gitkeep placeholders)
+final-api/web/avatar/*
+!final-api/web/avatar/.gitkeep
+final-api/web/cover/*
+!final-api/web/cover/.gitkeep
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
