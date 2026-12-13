@@ -22,15 +22,15 @@ Theo dõi đầy đủ **32 mục Bắt buộc (BB)**, **3 mục Nâng cao (NC)*
 ### Phần A & B-Thể loại (TV1 — Nguyễn Công Việt)
 | Trạng thái | Mã | Vai trò gốc | Nội dung kiểm tra |
 |---:|---|---|---|
-| [ ] | `No1-T4` | A | Quên mật khẩu (`reset_requested = 1` nếu `status = 1`, 1 thông báo chung, rate limit 5 lần / 10 phút / session) |
-| [ ] | `No4` | B | `[Admin]` Thể loại > Sửa (3 bước, kiểm trùng loại trừ chính mình, ID không tồn tại về `No2`) |
-| [ ] | `No8-List` | A | `[Admin]` Bạn đọc > Tìm kiếm, lọc `type`/`status`/`q`/`reset_requested`, phân trang `10/20` |
-| [ ] | `No8-Lock` | A | `[Admin]` Bạn đọc > Khóa / Mở khóa (`status 1 ↔ 2`, ẩn khi `status = 0`) |
-| [ ] | `No8-Reset` | A | `[Admin]` Bạn đọc > Cấp lại mật khẩu (transaction + `random_int()` + gửi email thật qua SMTP, lỗi mail rollback) |
-| [ ] | `No8-Del` | A | `[Admin]` Bạn đọc > Xóa bạn đọc (chặn nếu có phiếu mượn/lịch sử, xóa file avatar) |
-| [ ] | `No9` | A | `[Admin]` Bạn đọc > Đăng ký mới (3 bước, upload avatar tách riêng, tạo `status = 1`) |
-| [ ] | `No14` | A | `[Public]` Tự đăng ký bạn đọc (3 bước, xóa bản ghi `status = 0` quá hạn trùng email, gửi email link kích hoạt 24h) |
-| [ ] | `No15` | A | `[Public]` Kích hoạt tài khoản qua `GET ?token=` (đủ 3 trạng thái: thành công / sai-đã dùng / hết hạn) |
+| [x] | `No1-T4` | A | Quên mật khẩu (`reset_requested = 1` nếu `status = 1`, 1 thông báo chung, rate limit 5 lần / 10 phút / session) |
+| [x] | `No4` | B | `[Admin]` Thể loại > Sửa (3 bước, kiểm trùng loại trừ chính mình, ID không tồn tại về `No2`) |
+| [x] | `No8-List` | A | `[Admin]` Bạn đọc > Tìm kiếm, lọc `type`/`status`/`q`/`reset_requested`, phân trang `10/20` |
+| [x] | `No8-Lock` | A | `[Admin]` Bạn đọc > Khóa / Mở khóa (`status 1 ↔ 2`, ẩn khi `status = 0`) |
+| [x] | `No8-Reset` | A | `[Admin]` Bạn đọc > Cấp lại mật khẩu (transaction + `random_int()` + gửi email thật qua SMTP, lỗi mail rollback) |
+| [x] | `No8-Del` | A | `[Admin]` Bạn đọc > Xóa bạn đọc (chặn nếu có phiếu mượn/lịch sử, xóa file avatar) |
+| [x] | `No9` | A | `[Admin]` Bạn đọc > Đăng ký mới (3 bước, upload avatar tách riêng, tạo `status = 1`) |
+| [x] | `No14` | A | `[Public]` Tự đăng ký bạn đọc (3 bước, xóa bản ghi `status = 0` quá hạn trùng email, gửi email link kích hoạt 24h) |
+| [x] | `No15` | A | `[Public]` Kích hoạt tài khoản qua `GET ?token=` (đủ 3 trạng thái: thành công / sai-đã dùng / hết hạn) |
 
 ### Phần B-Sách & C-Mượn/Trả (TV2 — Vũ Quang Anh)
 | Trạng thái | Mã | Vai trò gốc | Nội dung kiểm tra |

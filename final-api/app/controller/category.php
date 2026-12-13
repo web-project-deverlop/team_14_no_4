@@ -17,7 +17,9 @@ class CategoryController
     public function index(array $query): void
     {
         if (array_key_exists('id', $query)) {
-            throw new ApiException(400, 'Chức năng xem chi tiết thể loại không được hỗ trợ.');
+            $id = positive_integer($query['id'], 'id');
+            $this->show($id);
+            return;
         }
 
         $keyword = search_keyword($query);
@@ -26,7 +28,22 @@ class CategoryController
         json_response(true, 'OK', $result, 200);
     }
 
-    public function validateCreateInput(array $input): array
+    public function show(int $id): void
+    {
+        $category = $this->ensureExists($id);
+        json_response(true, 'OK', $category, 200);
+    }
+
+    public function ensureExists(int $id): array
+    {
+        $category = $this->model->findById($id);
+        if ($category === null) {
+            throw new ApiException(404, 'Không tìm thấy thể loại.');
+        }
+        return $category;
+    }
+
+    public function validateInput(array $input, ?int $excludeId = null): array
     {
         $errors = [];
         $code = '';
@@ -46,7 +63,7 @@ class CategoryController
                 $errors['code'] = 'Không nhập quá 10 ký tự.';
             } elseif (!preg_match('/^[A-Z0-9]+$/', $code)) {
                 $errors['code'] = 'Mã chỉ gồm chữ in hoa và số.';
-            } elseif ($this->model->existsByCode($code)) {
+            } elseif ($this->model->existsByCode($code, $excludeId)) {
                 $errors['code'] = 'Mã thể loại đã tồn tại.';
             }
         }
@@ -62,7 +79,7 @@ class CategoryController
                 $errors['name'] = 'Hãy nhập tên thể loại.';
             } elseif (mb_strlen($name, 'UTF-8') > 50) {
                 $errors['name'] = 'Không nhập quá 50 ký tự.';
-            } elseif ($this->model->existsByName($name)) {
+            } elseif ($this->model->existsByName($name, $excludeId)) {
                 $errors['name'] = 'Tên thể loại đã tồn tại.';
             }
         }
@@ -109,15 +126,28 @@ class CategoryController
         ];
     }
 
+    public function validateCreateInput(array $input): array
+    {
+        return $this->validateInput($input);
+    }
+
+    public function validate(array $input, ?int $excludeId = null): void
+    {
+        if ($excludeId !== null) {
+            $this->ensureExists($excludeId);
+        }
+        $validated = $this->validateInput($input, $excludeId);
+        json_response(true, 'Dữ liệu hợp lệ.', $validated, 200);
+    }
+
     public function validateCreate(array $input): void
     {
-        $validated = $this->validateCreateInput($input);
-        json_response(true, 'Dữ liệu hợp lệ.', $validated, 200);
+        $this->validate($input);
     }
 
     public function store(array $input): void
     {
-        $validated = $this->validateCreateInput($input);
+        $validated = $this->validateInput($input);
 
         try {
             $created = $this->model->create(
@@ -145,12 +175,45 @@ class CategoryController
         json_response(true, 'Bạn đã đăng ký thành công thể loại.', $created, 201);
     }
 
-    public function destroy(int $id): void
+    public function update(int $id, array $input): void
     {
-        $category = $this->model->findById($id);
-        if ($category === null) {
+        $this->ensureExists($id);
+        $validated = $this->validateInput($input, $id);
+
+        try {
+            $updated = $this->model->update(
+                $id,
+                $validated['code'],
+                $validated['name'],
+                $validated['sort_order']
+            );
+        } catch (PDOException $exception) {
+            if ($this->isIntegrityConstraintViolation($exception)) {
+                $dupErrors = [];
+                if ($this->model->existsByCode($validated['code'], $id)) {
+                    $dupErrors['code'] = 'Mã thể loại đã tồn tại.';
+                }
+                if ($this->model->existsByName($validated['name'], $id)) {
+                    $dupErrors['name'] = 'Tên thể loại đã tồn tại.';
+                }
+                if ($dupErrors === []) {
+                    $dupErrors['code'] = 'Mã hoặc tên thể loại đã tồn tại.';
+                }
+                throw new ApiException(422, 'Dữ liệu thể loại không hợp lệ.', $dupErrors);
+            }
+            throw $exception;
+        }
+
+        if ($updated === null) {
             throw new ApiException(404, 'Không tìm thấy thể loại.');
         }
+
+        json_response(true, 'Bạn đã cập nhật thành công thể loại.', $updated, 200);
+    }
+
+    public function destroy(int $id): void
+    {
+        $category = $this->ensureExists($id);
         if ($category['book_count'] > 0) {
             throw new ApiException(409, 'Thể loại đang có sách, không thể xóa.');
         }
@@ -183,33 +246,52 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
     auth_start_session();
     require_admin();
 
-    $method = require_method(['GET', 'POST', 'DELETE']);
+    $method = require_method(['GET', 'POST', 'PUT', 'DELETE']);
     $controller = new CategoryController(new CategoryModel(db()));
 
     switch ($method) {
         case 'GET':
-            $controller->index($_GET);
+            if (array_key_exists('id', $_GET)) {
+                $id = positive_integer($_GET['id'], 'id');
+                $controller->show($id);
+            } else {
+                $controller->index($_GET);
+            }
             break;
 
         case 'POST':
-            if (array_key_exists('id', $_GET)) {
-                throw new ApiException(400, 'Không truyền tham số id khi tạo mới thể loại.');
-            }
             auth_verify_csrf();
             $rawAction = $_GET['action'] ?? null;
             if ($rawAction !== null && !is_string($rawAction)) {
                 throw new ApiException(400, 'Tham số action không hợp lệ.');
             }
             $action = $rawAction === null ? '' : trim($rawAction);
-            $input = read_json_body();
 
             if ($action === 'validate') {
-                $controller->validateCreate($input);
+                $excludeId = null;
+                if (isset($_GET['id'])) {
+                    $excludeId = positive_integer($_GET['id'], 'id');
+                    $controller->ensureExists($excludeId);
+                }
+                $input = read_json_body();
+                $controller->validate($input, $excludeId);
             } elseif ($action === '' || $action === 'create') {
+                if (array_key_exists('id', $_GET)) {
+                    throw new ApiException(400, 'Không truyền tham số id khi tạo mới thể loại.');
+                }
+                $input = read_json_body();
                 $controller->store($input);
             } else {
                 throw new ApiException(400, 'Hành động không được hỗ trợ.');
             }
+            break;
+
+        case 'PUT':
+            auth_verify_csrf();
+            $id = positive_integer($_GET['id'] ?? null, 'id');
+            $controller->ensureExists($id);
+            $input = read_json_body();
+            $controller->update($id, $input);
             break;
 
         case 'DELETE':

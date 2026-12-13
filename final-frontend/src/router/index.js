@@ -1,9 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { authStore } from '../stores/auth';
 import LoginView from '../views/auth/LoginView.vue';
+import ForgotPasswordView from '../views/auth/ForgotPasswordView.vue';
+import RegisterView from '../views/auth/RegisterView.vue';
+import ActivateView from '../views/auth/ActivateView.vue';
 import AdminHomeView from '../views/admin/AdminHomeView.vue';
 import CategoryListView from '../views/admin/CategoryListView.vue';
 import CategoryCreateView from '../views/admin/CategoryCreateView.vue';
+import CategoryEditView from '../views/admin/CategoryEditView.vue';
+import UserListView from '../views/admin/UserListView.vue';
+import UserCreateView from '../views/admin/UserCreateView.vue';
 import UserHomeView from '../views/user/UserHomeView.vue';
 import PlaceholderView from '../views/PlaceholderView.vue';
 
@@ -21,6 +27,24 @@ const routes = [
     name: 'login',
     component: LoginView,
     meta: { guestOnly: true, title: 'Đăng nhập' },
+  },
+  {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: ForgotPasswordView,
+    meta: { guestOnly: true, title: 'Quên mật khẩu' },
+  },
+  {
+    path: '/register',
+    name: 'register',
+    component: RegisterView,
+    meta: { userRedirectHome: true, title: 'Đăng ký tài khoản' },
+  },
+  {
+    path: '/activate',
+    name: 'activate',
+    component: ActivateView,
+    meta: { title: 'Kích hoạt tài khoản' },
   },
   {
     path: '/admin',
@@ -45,6 +69,24 @@ const routes = [
     name: 'admin-categories-create',
     component: CategoryCreateView,
     meta: { requiresAdmin: true, title: 'Thể loại — Đăng ký' },
+  },
+  {
+    path: '/admin/categories/:id/edit',
+    name: 'admin-categories-edit',
+    component: CategoryEditView,
+    meta: { requiresAdmin: true, title: 'Thể loại — Sửa' },
+  },
+  {
+    path: '/admin/users',
+    name: 'admin-users',
+    component: UserListView,
+    meta: { requiresAdmin: true, title: 'Người dùng — Tìm kiếm' },
+  },
+  {
+    path: '/admin/users/create',
+    name: 'admin-users-create',
+    component: UserCreateView,
+    meta: { requiresAdmin: true, title: 'Người dùng — Đăng ký' },
   },
   {
     path: '/admin/history',
@@ -108,6 +150,10 @@ router.beforeEach(async (to) => {
 
   if (to.meta.guestOnly && authStore.authenticated) {
     return authStore.role === 'admin' ? '/admin' : '/user';
+  }
+
+  if (to.meta.userRedirectHome && authStore.authenticated && authStore.role === 'user') {
+    return '/user';
   }
 
   if (to.meta.requiresAdmin) {

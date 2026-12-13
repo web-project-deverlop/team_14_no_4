@@ -37,14 +37,14 @@
         <div class="menu-group">
           <h4>Người dùng</h4>
           <div class="menu-links">
-            <div class="menu-disabled" aria-disabled="true">
+            <router-link to="/admin/users">
               <span>Tìm kiếm</span>
-              <span class="milestone-badge future">Mốc T4</span>
-            </div>
-            <div class="menu-disabled" aria-disabled="true">
+              <span class="milestone-badge t2">T4</span>
+            </router-link>
+            <router-link to="/admin/users/create">
               <span>Thêm mới</span>
-              <span class="milestone-badge future">Mốc T4</span>
-            </div>
+              <span class="milestone-badge t2">T4</span>
+            </router-link>
           </div>
         </div>
 

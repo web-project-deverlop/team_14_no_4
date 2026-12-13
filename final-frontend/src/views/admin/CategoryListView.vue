@@ -92,14 +92,9 @@
                 >
                   Xóa
                 </button>
-                <button
-                  type="button"
-                  class="btn"
-                  disabled
-                  title="Chức năng Sửa thể loại (No4) thuộc mốc T4"
-                >
+                <router-link :to="`/admin/categories/${item.id}/edit`" class="btn sm">
                   Sửa
-                </button>
+                </router-link>
               </td>
             </tr>
           </tbody>

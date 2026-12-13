@@ -60,6 +60,12 @@
             </button>
           </div>
         </form>
+
+        <div class="auth-links">
+          <router-link to="/forgot-password">Quên mật khẩu</router-link>
+          <span class="auth-sep" aria-hidden="true">|</span>
+          <router-link to="/register">Đăng ký tài khoản</router-link>
+        </div>
       </section>
     </main>
   </div>
@@ -141,3 +147,19 @@ async function handleSubmit() {
   }
 }
 </script>
+
+<style scoped>
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.auth-sep {
+  color: var(--line);
+}
+</style>
