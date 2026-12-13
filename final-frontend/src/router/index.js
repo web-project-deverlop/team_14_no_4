@@ -10,7 +10,9 @@ import CategoryCreateView from '../views/admin/CategoryCreateView.vue';
 import CategoryEditView from '../views/admin/CategoryEditView.vue';
 import UserListView from '../views/admin/UserListView.vue';
 import UserCreateView from '../views/admin/UserCreateView.vue';
+import UserEditView from '../views/admin/UserEditView.vue';
 import UserHomeView from '../views/user/UserHomeView.vue';
+import ProfileView from '../views/user/ProfileView.vue';
 import PlaceholderView from '../views/PlaceholderView.vue';
 
 const routes = [
@@ -38,7 +40,7 @@ const routes = [
     path: '/register',
     name: 'register',
     component: RegisterView,
-    meta: { userRedirectHome: true, title: 'Đăng ký tài khoản' },
+    meta: { userRedirectProfile: true, title: 'Đăng ký tài khoản' },
   },
   {
     path: '/activate',
@@ -57,6 +59,12 @@ const routes = [
     name: 'user-home',
     component: UserHomeView,
     meta: { requiresUser: true, title: 'Trang chủ Bạn đọc' },
+  },
+  {
+    path: '/user/profile',
+    name: 'user-profile',
+    component: ProfileView,
+    meta: { requiresUser: true, title: 'Hồ sơ tài khoản' },
   },
   {
     path: '/admin/categories',
@@ -87,6 +95,12 @@ const routes = [
     name: 'admin-users-create',
     component: UserCreateView,
     meta: { requiresAdmin: true, title: 'Người dùng — Đăng ký' },
+  },
+  {
+    path: '/admin/users/:id/edit',
+    name: 'admin-users-edit',
+    component: UserEditView,
+    meta: { requiresAdmin: true, title: 'Người dùng — Sửa' },
   },
   {
     path: '/admin/history',
@@ -152,8 +166,8 @@ router.beforeEach(async (to) => {
     return authStore.role === 'admin' ? '/admin' : '/user';
   }
 
-  if (to.meta.userRedirectHome && authStore.authenticated && authStore.role === 'user') {
-    return '/user';
+  if (to.meta.userRedirectProfile && authStore.authenticated && authStore.role === 'user') {
+    return '/user/profile';
   }
 
   if (to.meta.requiresAdmin) {

@@ -29,10 +29,10 @@
         <div class="menu-group">
           <h4>Tài khoản</h4>
           <div class="menu-links">
-            <div class="menu-disabled" aria-disabled="true">
+            <router-link to="/user/profile">
               <span>Hồ sơ</span>
-              <span class="milestone-badge future">Mốc T5</span>
-            </div>
+              <span class="milestone-badge t2">T5</span>
+            </router-link>
           </div>
         </div>
       </div>

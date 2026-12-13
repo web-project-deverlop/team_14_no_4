@@ -51,9 +51,9 @@ Theo dõi đầy đủ **32 mục Bắt buộc (BB)**, **3 mục Nâng cao (NC)*
 
 | Trạng thái | Mã | Vai trò gốc | Phụ trách | Nội dung kiểm tra |
 |---:|---|---|---|---|
-| [ ] | `No10` | B | TV1 (Việt) | `[Admin]` Bạn đọc > Sửa thông tin (3 bước, MK mới & avatar tùy chọn, bổ sung `user_code`/`type`) |
-| [ ] | `No16-Info` | A | TV1 (Việt) | `[User]` Hồ sơ cá nhân > Xem (`user_code` rỗng hiện `"(chưa cấp)"`), cập nhật tên & avatar |
-| [ ] | `No16-Pass` | A | TV1 (Việt) | `[User]` Hồ sơ cá nhân > Đổi mật khẩu (verify MK cũ, MK mới khác MK cũ, `session_regenerate_id(true)`) |
+| [x] | `No10` | B | TV1 (Việt) | `[Admin]` Bạn đọc > Sửa thông tin (3 bước, MK mới & avatar tùy chọn, bổ sung `user_code`/`type`) |
+| [x] | `No16-Info` | A | TV1 (Việt) | `[User]` Hồ sơ cá nhân > Xem (`user_code` rỗng hiện `"(chưa cấp)"`), cập nhật tên & avatar |
+| [x] | `No16-Pass` | A | TV1 (Việt) | `[User]` Hồ sơ cá nhân > Đổi mật khẩu (verify MK cũ, MK mới khác MK cũ, `session_regenerate_id(true)`) |
 | [ ] | `No17-List` | B | TV2 (Quang Anh) | `[Public]` OPAC > Tìm kiếm công khai, lọc thể loại/còn sách, sách hết hiện `MIN(return_plan_date)` |
 | [ ] | `No17-Detail` | B | TV2 (Quang Anh) | `[Public]` OPAC > Trang Vue chi tiết sách `/books/:id` (BB) |
 | [ ] | `No18-List` | C | TV2 (Quang Anh) | `[User]` Sách của tôi > 3 thẻ KPI + bảng Đang mượn + bảng Lịch sử đã trả (phân trang `10`) |

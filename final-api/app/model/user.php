@@ -233,6 +233,72 @@ class UserModel
         return $this->findById((int) $this->pdo->lastInsertId()) ?? [];
     }
 
+    public function updateByAdmin(
+        int $id,
+        int $type,
+        string $name,
+        string $userCode,
+        string $email,
+        string $description,
+        string $avatar,
+        ?string $passwordHash = null
+    ): ?array {
+        $params = [
+            ':id' => $id,
+            ':type' => $type,
+            ':name' => $name,
+            ':user_code' => $userCode,
+            ':email' => $email,
+            ':description' => $description,
+            ':avatar' => $avatar,
+        ];
+
+        if ($passwordHash !== null) {
+            $sql = 'UPDATE users '
+                . 'SET type = :type, name = :name, user_code = :user_code, email = :email, '
+                . 'description = :description, avatar = :avatar, password = :password, updated = NOW() '
+                . 'WHERE id = :id';
+            $params[':password'] = $passwordHash;
+        } else {
+            $sql = 'UPDATE users '
+                . 'SET type = :type, name = :name, user_code = :user_code, email = :email, '
+                . 'description = :description, avatar = :avatar, updated = NOW() '
+                . 'WHERE id = :id';
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $this->findById($id);
+    }
+
+    public function updateProfile(int $id, string $name, string $avatar): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET name = :name, avatar = :avatar, updated = NOW() WHERE id = :id'
+        );
+        $stmt->execute([
+            ':name' => $name,
+            ':avatar' => $avatar,
+            ':id' => $id,
+        ]);
+
+        return $this->findById($id);
+    }
+
+    public function updatePassword(int $id, string $passwordHash): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE users SET password = :password, updated = NOW() WHERE id = :id'
+        );
+        $stmt->execute([
+            ':password' => $passwordHash,
+            ':id' => $id,
+        ]);
+
+        return $stmt->rowCount() > 0;
+    }
+
     public function updateStatusIfCurrent(int $id, int $expectedStatus, int $newStatus): bool
     {
         $stmt = $this->pdo->prepare(

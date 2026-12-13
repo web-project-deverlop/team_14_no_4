@@ -170,14 +170,7 @@
                 </span>
               </td>
               <td class="act">
-                <button
-                  type="button"
-                  class="btn"
-                  disabled
-                  title="Chức năng Sửa người dùng (No10) thuộc mốc T5"
-                >
-                  Sửa
-                </button>
+                <router-link :to="'/admin/users/' + item.id + '/edit'" class="btn sm">Sửa</router-link>
                 <button
                   v-if="Number(item.reset_requested) === 1"
                   type="button"

@@ -19,7 +19,8 @@ class UserController
     public function index(array $query): void
     {
         if (array_key_exists('id', $query)) {
-            throw new ApiException(400, 'Chức năng xem chi tiết người dùng chưa được hỗ trợ.');
+            $this->show(positive_integer($query['id'], 'id'));
+            return;
         }
 
         $type = null;
@@ -63,6 +64,21 @@ class UserController
 
         $result = $this->model->search($filters, $pagination['page'], $pagination['per_page']);
         json_response(true, 'OK', $result, 200);
+    }
+
+    public function requireExistingUser(int $id): array
+    {
+        $user = $this->model->findById($id);
+        if ($user === null) {
+            throw new ApiException(404, 'Không tìm thấy người dùng.');
+        }
+        return $user;
+    }
+
+    public function show(int $id): void
+    {
+        $user = $this->requireExistingUser($id);
+        json_response(true, 'OK', $user, 200);
     }
 
     public function validateAdminCreateInput(array $input, bool $isValidateStep): array
@@ -252,6 +268,227 @@ class UserController
         json_response(true, 'Bạn đã đăng ký thành công người dùng.', $created, 201);
     }
 
+    public function validateAdminUpdateInput(array $input, array $existingUser, bool $isValidateStep): array
+    {
+        $errors = [];
+        $id = (int) $existingUser['id'];
+        $existingAvatar = isset($existingUser['avatar']) && is_string($existingUser['avatar'])
+            ? trim($existingUser['avatar'])
+            : '';
+
+        $name = '';
+        $type = 0;
+        $userCode = '';
+        $email = '';
+        $password = null;
+        $description = '';
+        $avatar = $existingAvatar;
+
+        $rawName = $input['name'] ?? null;
+        if (!is_string($rawName)) {
+            $errors['name'] = 'Hãy nhập họ và tên.';
+        } elseif (!mb_check_encoding($rawName, 'UTF-8')) {
+            $errors['name'] = 'Họ và tên phải là chuỗi UTF-8 hợp lệ.';
+        } else {
+            $name = trim($rawName);
+            if ($name === '') {
+                $errors['name'] = 'Hãy nhập họ và tên.';
+            } elseif (mb_strlen($name, 'UTF-8') > 100) {
+                $errors['name'] = 'Không nhập quá 100 ký tự.';
+            }
+        }
+
+        $rawType = $input['type'] ?? null;
+        if (is_int($rawType) && ($rawType === 1 || $rawType === 2)) {
+            $type = $rawType;
+        } elseif (is_string($rawType)) {
+            $trimmedType = trim($rawType);
+            if ($trimmedType === '1' || $trimmedType === '2') {
+                $type = (int) $trimmedType;
+            } else {
+                $errors['type'] = 'Hãy chọn phân loại.';
+            }
+        } else {
+            $errors['type'] = 'Hãy chọn phân loại.';
+        }
+
+        $rawUserCode = $input['user_code'] ?? null;
+        if (!is_string($rawUserCode)) {
+            $errors['user_code'] = 'Hãy nhập ID.';
+        } elseif (!mb_check_encoding($rawUserCode, 'UTF-8')) {
+            $errors['user_code'] = 'Chỉ nhập không quá 10 ký tự chữ hoặc số tiếng Anh.';
+        } else {
+            $userCode = trim($rawUserCode);
+            if ($userCode === '') {
+                $errors['user_code'] = 'Hãy nhập ID.';
+            } elseif (preg_match('/^[A-Za-z0-9]{1,10}$/', $userCode) !== 1) {
+                $errors['user_code'] = 'Chỉ nhập không quá 10 ký tự chữ hoặc số tiếng Anh.';
+            } elseif ($this->model->existsByUserCode($userCode, $id)) {
+                $errors['user_code'] = 'ID đã tồn tại.';
+            }
+        }
+
+        $rawEmail = $input['email'] ?? null;
+        if (!is_string($rawEmail)) {
+            $errors['email'] = 'Hãy nhập email.';
+        } elseif (!mb_check_encoding($rawEmail, 'UTF-8')) {
+            $errors['email'] = 'Email không đúng định dạng.';
+        } else {
+            $email = trim($rawEmail);
+            if ($email === '') {
+                $errors['email'] = 'Hãy nhập email.';
+            } elseif (mb_strlen($email, 'UTF-8') > 100) {
+                $errors['email'] = 'Không nhập quá 100 ký tự.';
+            } elseif (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $errors['email'] = 'Email không đúng định dạng.';
+            } elseif ($this->model->existsByEmail($email, $id)) {
+                $errors['email'] = 'Email đã được đăng ký.';
+            }
+        }
+
+        $rawPassword = $input['password'] ?? null;
+        if ($rawPassword === null || $rawPassword === '') {
+            $password = null;
+        } elseif (!is_string($rawPassword) || !mb_check_encoding($rawPassword, 'UTF-8')) {
+            $errors['password'] = 'Mật khẩu phải có cả chữ và số.';
+        } else {
+            $passwordLength = mb_strlen($rawPassword, 'UTF-8');
+            if ($passwordLength < 8 || $passwordLength > 32) {
+                $errors['password'] = 'Mật khẩu từ 8 đến 32 ký tự.';
+            } elseif (preg_match('/[A-Za-z]/', $rawPassword) !== 1 || preg_match('/[0-9]/', $rawPassword) !== 1) {
+                $errors['password'] = 'Mật khẩu phải có cả chữ và số.';
+            } else {
+                $password = $rawPassword;
+            }
+        }
+
+        $rawDescription = $input['description'] ?? null;
+        if (!is_string($rawDescription)) {
+            $errors['description'] = 'Hãy nhập mô tả chi tiết.';
+        } elseif (!mb_check_encoding($rawDescription, 'UTF-8')) {
+            $errors['description'] = 'Mô tả chi tiết phải là chuỗi UTF-8 hợp lệ.';
+        } else {
+            $description = trim($rawDescription);
+            if ($description === '') {
+                $errors['description'] = 'Hãy nhập mô tả chi tiết.';
+            } elseif (mb_strlen($description, 'UTF-8') > 1000) {
+                $errors['description'] = 'Không nhập quá 1000 ký tự.';
+            }
+        }
+
+        $rawAvatar = $input['avatar'] ?? null;
+        if ($rawAvatar !== null && !is_string($rawAvatar)) {
+            $errors['avatar'] = 'Avatar phải là ảnh jpg, jpeg, png hoặc gif.';
+        } else {
+            $trimmedAvatar = is_string($rawAvatar) ? trim($rawAvatar) : '';
+            if ($isValidateStep) {
+                $avatarPending = ($input['avatar_pending'] ?? false) === true;
+                if ($trimmedAvatar === '') {
+                    $avatar = $avatarPending ? '' : $existingAvatar;
+                } elseif (!upload_is_valid_filename($trimmedAvatar)) {
+                    $errors['avatar'] = 'Avatar phải là ảnh jpg, jpeg, png hoặc gif.';
+                } else {
+                    $avatar = $trimmedAvatar;
+                }
+            } else {
+                if ($trimmedAvatar === '' || $trimmedAvatar === $existingAvatar) {
+                    $avatar = $existingAvatar;
+                } elseif (!upload_file_exists('avatar', $trimmedAvatar)) {
+                    $errors['avatar'] = 'Avatar phải là ảnh jpg, jpeg, png hoặc gif.';
+                } else {
+                    $avatar = $trimmedAvatar;
+                }
+            }
+        }
+
+        if ($errors !== []) {
+            throw new ApiException(422, 'Dữ liệu người dùng không hợp lệ.', $errors);
+        }
+
+        return [
+            'name' => $name,
+            'type' => $type,
+            'user_code' => $userCode,
+            'email' => $email,
+            'password' => $password,
+            'description' => $description,
+            'avatar' => $avatar,
+        ];
+    }
+
+    public function validateUpdate(int $id, array $input, ?array $existing = null): void
+    {
+        $existingUser = $existing ?? $this->requireExistingUser($id);
+        $validated = $this->validateAdminUpdateInput($input, $existingUser, true);
+        unset($validated['password']);
+        json_response(true, 'Dữ liệu hợp lệ.', $validated, 200);
+    }
+
+    public function update(int $id, array $input, ?array $existing = null): void
+    {
+        $existingUser = $existing ?? $this->requireExistingUser($id);
+        $oldAvatar = isset($existingUser['avatar']) && is_string($existingUser['avatar'])
+            ? trim($existingUser['avatar'])
+            : '';
+        $submittedAvatar = isset($input['avatar']) && is_string($input['avatar'])
+            ? trim($input['avatar'])
+            : '';
+        $isNewUploadedAvatar = $submittedAvatar !== '' && $submittedAvatar !== $oldAvatar;
+
+        try {
+            $validated = $this->validateAdminUpdateInput($input, $existingUser, false);
+            $passwordHash = $validated['password'] !== null
+                ? password_hash($validated['password'], PASSWORD_DEFAULT)
+                : null;
+
+            $updated = $this->model->updateByAdmin(
+                $id,
+                $validated['type'],
+                $validated['name'],
+                $validated['user_code'],
+                $validated['email'],
+                $validated['description'],
+                $validated['avatar'],
+                $passwordHash
+            );
+            if ($updated === null) {
+                throw new ApiException(404, 'Không tìm thấy người dùng.');
+            }
+        } catch (PDOException $exception) {
+            if ($isNewUploadedAvatar) {
+                $this->cleanupOrphanAvatar($submittedAvatar);
+            }
+            if ($this->isIntegrityConstraintViolation($exception)) {
+                $dupErrors = [];
+                $candidateCode = isset($input['user_code']) && is_string($input['user_code']) ? trim($input['user_code']) : '';
+                $candidateEmail = isset($input['email']) && is_string($input['email']) ? trim($input['email']) : '';
+                if ($candidateCode !== '' && $this->model->existsByUserCode($candidateCode, $id)) {
+                    $dupErrors['user_code'] = 'ID đã tồn tại.';
+                }
+                if ($candidateEmail !== '' && $this->model->existsByEmail($candidateEmail, $id)) {
+                    $dupErrors['email'] = 'Email đã được đăng ký.';
+                }
+                if ($dupErrors === []) {
+                    $dupErrors['email'] = 'ID hoặc email đã tồn tại.';
+                }
+                throw new ApiException(422, 'Dữ liệu người dùng không hợp lệ.', $dupErrors);
+            }
+            throw $exception;
+        } catch (Throwable $exception) {
+            if ($isNewUploadedAvatar) {
+                $this->cleanupOrphanAvatar($submittedAvatar);
+            }
+            throw $exception;
+        }
+
+        $newAvatar = $validated['avatar'];
+        if ($newAvatar !== '' && $oldAvatar !== '' && $newAvatar !== $oldAvatar) {
+            upload_delete_file('avatar', $oldAvatar);
+        }
+
+        json_response(true, 'Bạn đã cập nhật thành công người dùng.', $updated, 200);
+    }
+
     public function lock(int $id): void
     {
         $user = $this->model->findById($id);
@@ -412,12 +649,17 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
     auth_start_session();
     require_admin();
 
-    $method = require_method(['GET', 'POST', 'DELETE']);
+    $method = require_method(['GET', 'POST', 'PUT', 'DELETE']);
     $controller = new UserController(new UserModel(db()));
 
     switch ($method) {
         case 'GET':
-            $controller->index($_GET);
+            if (array_key_exists('id', $_GET)) {
+                $id = positive_integer($_GET['id'], 'id');
+                $controller->show($id);
+            } else {
+                $controller->index($_GET);
+            }
             break;
 
         case 'POST':
@@ -430,10 +672,14 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
 
             if ($action === 'validate') {
                 if (array_key_exists('id', $_GET)) {
-                    throw new ApiException(400, 'Không truyền tham số id khi kiểm tra tạo mới người dùng.');
+                    $id = positive_integer($_GET['id'], 'id');
+                    $existing = $controller->requireExistingUser($id);
+                    $input = read_json_body();
+                    $controller->validateUpdate($id, $input, $existing);
+                } else {
+                    $input = read_json_body();
+                    $controller->validateCreate($input);
                 }
-                $input = read_json_body();
-                $controller->validateCreate($input);
             } elseif ($action === '' || $action === 'create') {
                 if (array_key_exists('id', $_GET)) {
                     throw new ApiException(400, 'Không truyền tham số id khi tạo mới người dùng.');
@@ -452,6 +698,14 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
             } else {
                 throw new ApiException(400, 'Hành động không được hỗ trợ.');
             }
+            break;
+
+        case 'PUT':
+            auth_verify_csrf();
+            $id = positive_integer($_GET['id'] ?? null, 'id');
+            $existing = $controller->requireExistingUser($id);
+            $input = read_json_body();
+            $controller->update($id, $input, $existing);
             break;
 
         case 'DELETE':
