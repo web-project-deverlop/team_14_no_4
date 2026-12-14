@@ -51,7 +51,7 @@ Tất cả endpoint gọi `json_response(bool $success, string $message, mixed $
 ## 3. CORS, Session, CSRF & Phân quyền
 
 1. **CORS:**
-   - Backend chạy tại `http://127.0.0.1:8000`; Frontend Vite cố định tại `http://localhost:5173` (`strictPort: true`).
+   - Backend chạy tại `http://127.0.0.1:8000`; Frontend Vite cố định tại `http://127.0.0.1:5173` (`strictPort: true`) để cùng site `127.0.0.1` với Backend khi gửi cookie phiên `SameSite=Lax`.
    - `api_init()` cho phép origin `http://localhost:5173` và `http://127.0.0.1:5173`, bật `Access-Control-Allow-Credentials: true` và header `Content-Type, X-CSRF-Token`.
    - Frontend `fetch` trong `src/services/api.js` **luôn** gửi `credentials: 'include'`.
 2. **Xác thực gộp (`No1`):**

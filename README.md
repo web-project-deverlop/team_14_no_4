@@ -53,14 +53,14 @@ cd final-api
 php -S 127.0.0.1:8000
 ```
 
-### Bước 3: Chạy Frontend Vue (`http://localhost:5173`)
+### Bước 3: Chạy Frontend Vue (`http://127.0.0.1:5173`)
 Mở terminal thứ hai tại thư mục `final-frontend`:
 ```powershell
 cd final-frontend
 npm install
 npm run dev
 ```
-Truy cập trình duyệt tại **`http://localhost:5173`**.
+Truy cập trình duyệt tại **`http://127.0.0.1:5173`** *(dùng cùng host `127.0.0.1` với Backend `127.0.0.1:8000` để trình duyệt gửi cookie phiên `SameSite=Lax` khi F5 và gọi API)*.
 
 > **Lưu ý cấu hình SMTP (mốc T4 trở đi):** Không commit mật khẩu email thật lên Git. Tạo tệp cục bộ `final-api/app/common/mail_config.local.php` (đã được `.gitignore` bỏ qua).
 

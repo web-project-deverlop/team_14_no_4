@@ -11,8 +11,8 @@ Theo dõi đầy đủ **32 mục Bắt buộc (BB)**, **3 mục Nâng cao (NC)*
 | [x] | `No1-T2` | A | TV1 (Việt) | Đăng nhập gộp (`users` → `admins`, không fallback), Đăng xuất, phân quyền server-side, khung Trang chủ Admin & User |
 | [ ] | `No2` | B | TV1 (Việt) | `[Admin]` Thể loại > Tìm kiếm (`q`, phân trang `10/20`, `ORDER BY id DESC`, `book_count`) & Xóa thể loại (chặn nếu `book_count > 0`) |
 | [ ] | `No3` | B | TV1 (Việt) | `[Admin]` Thể loại > Đăng ký (3 bước: Nhập → Xác nhận → Hoàn tất, validate PHP cả 2 bước) |
-| [ ] | `No13-Sum` | C | TV2 (Quang Anh) | `[Admin]` Lịch sử mượn > 4 bộ lọc, mặc định 12 tháng, chuyển `Theo sách` / `Theo bạn đọc` không tải lại trang |
-| [ ] | `No13-Detail` | C | TV2 (Quang Anh) | `[Admin]` Lịch sử mượn > Trang Vue chi tiết riêng theo sách / bạn đọc (BB) |
+| [x] | `No13-Sum` | C | TV2 (Quang Anh) | `[Admin]` Lịch sử mượn > 4 bộ lọc, mặc định 12 tháng, chuyển `Theo sách` / `Theo bạn đọc` không tải lại trang |
+| [x] | `No13-Detail` | C | TV2 (Quang Anh) | `[Admin]` Lịch sử mượn > Trang Vue chi tiết riêng theo sách / bạn đọc (BB) |
 | [x] | `T2-Infra` | Shared | TV2 + TV1 | `sql/schema.sql` (6 bảng) + `sql/seed.sql` (idempotent) + khung Vite/Vue + `docs/phan_cong.md` |
 
 ---

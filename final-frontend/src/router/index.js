@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { authStore } from '../stores/auth';
 import LoginView from '../views/auth/LoginView.vue';
 import AdminHomeView from '../views/admin/AdminHomeView.vue';
+import HistoryView from '../views/admin/HistoryView.vue';
+import HistoryDetailView from '../views/admin/HistoryDetailView.vue';
 import UserHomeView from '../views/user/UserHomeView.vue';
 import PlaceholderView from '../views/PlaceholderView.vue';
 
@@ -61,41 +63,22 @@ const routes = [
   {
     path: '/admin/history',
     name: 'admin-history',
-    component: PlaceholderView,
+    component: HistoryView,
     meta: { requiresAdmin: true, title: 'Lịch sử mượn' },
-    props: {
-      screenId: 'No13',
-      title: '[Admin] Lịch sử mượn',
-      milestone: 'T2',
-      assignee: 'Vũ Quang Anh',
-      description: 'Thống kê lịch sử mượn theo sách hoặc theo bạn đọc trong 12 tháng gần nhất.',
-    },
   },
   {
     path: '/admin/history/book/:bookId',
     name: 'admin-history-book-detail',
-    component: PlaceholderView,
+    component: HistoryDetailView,
     meta: { requiresAdmin: true, title: 'Chi tiết lịch sử mượn theo sách' },
-    props: (route) => ({
-      screenId: 'No13 Detail (BB)',
-      title: '[Admin] Chi tiết lịch sử mượn theo sách',
-      milestone: 'T2',
-      assignee: 'Vũ Quang Anh',
-      description: `Danh sách chi tiết các phiếu mượn của đầu sách #${route.params.bookId}.`,
-    }),
+    props: { targetType: 'book' },
   },
   {
     path: '/admin/history/user/:userId',
     name: 'admin-history-user-detail',
-    component: PlaceholderView,
+    component: HistoryDetailView,
     meta: { requiresAdmin: true, title: 'Chi tiết lịch sử mượn theo bạn đọc' },
-    props: (route) => ({
-      screenId: 'No13 Detail (BB)',
-      title: '[Admin] Chi tiết lịch sử mượn theo bạn đọc',
-      milestone: 'T2',
-      assignee: 'Vũ Quang Anh',
-      description: `Danh sách chi tiết các phiếu mượn của bạn đọc #${route.params.userId}.`,
-    }),
+    props: { targetType: 'user' },
   },
   {
     path: '/:pathMatch(.*)*',
