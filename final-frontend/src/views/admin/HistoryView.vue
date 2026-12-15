@@ -115,7 +115,7 @@
       </div>
 
       <div class="table-wrap">
-        <table v-if="mode === 'book'" class="lst">
+        <table v-if="renderedMode === 'book'" class="lst">
           <thead>
             <tr>
               <th>Tên sách</th>
@@ -210,6 +210,7 @@
         :per-page="pagination.per_page"
         :total="pagination.total"
         :total-pages="pagination.total_pages"
+        :disabled="loading"
         @change="handlePageChange"
       />
     </section>
@@ -217,7 +218,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
@@ -250,33 +251,39 @@ function readQueryString(value) {
   return typeof value === 'string' ? value : '';
 }
 
-const defaultRange = getDefaultDateRange();
-const hasInitialDateQuery =
-  Object.prototype.hasOwnProperty.call(route.query, 'from_date') ||
-  Object.prototype.hasOwnProperty.call(route.query, 'to_date');
+function isValidCalendarDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [yearStr, monthStr, dayStr] = value.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  const dateObj = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dateObj.getUTCFullYear() === year &&
+    dateObj.getUTCMonth() === month - 1 &&
+    dateObj.getUTCDate() === day
+  );
+}
 
-const initialMode = readQueryString(route.query.mode) === 'user' ? 'user' : 'book';
-const initialPerPageRaw = Number(readQueryString(route.query.per_page));
-const initialPerPage = initialPerPageRaw === 20 ? 20 : 10;
-const initialPageRaw = Number(readQueryString(route.query.page));
-const initialPage = Number.isInteger(initialPageRaw) && initialPageRaw >= 1 ? initialPageRaw : 1;
-
-const mode = ref(initialMode);
+const mode = ref('book');
+const renderedMode = ref('book');
 const loading = ref(false);
 const generalError = ref('');
 
 const form = reactive({
-  book: readQueryString(route.query.book),
-  reader: readQueryString(route.query.reader),
-  from_date: hasInitialDateQuery ? readQueryString(route.query.from_date) : defaultRange.from_date,
-  to_date: hasInitialDateQuery ? readQueryString(route.query.to_date) : defaultRange.to_date,
+  book: '',
+  reader: '',
+  from_date: '',
+  to_date: '',
 });
 
 const appliedFilters = reactive({
-  book: form.book.trim(),
-  reader: form.reader.trim(),
-  from_date: form.from_date.trim(),
-  to_date: form.to_date.trim(),
+  book: '',
+  reader: '',
+  from_date: '',
+  to_date: '',
 });
 
 const fieldErrors = reactive({
@@ -288,14 +295,14 @@ const fieldErrors = reactive({
 
 const items = ref([]);
 const pagination = reactive({
-  page: initialPage,
-  per_page: initialPerPage,
+  page: 1,
+  per_page: 10,
   total: 0,
   total_pages: 1,
 });
 
 const countLabel = computed(() => {
-  if (mode.value === 'user') {
+  if (renderedMode.value === 'user') {
     return `Số bạn đọc có lượt mượn: ${pagination.total}`;
   }
   return `Số đầu sách có lượt mượn: ${pagination.total}`;
@@ -309,17 +316,86 @@ function clearErrors() {
   fieldErrors.to_date = '';
 }
 
-function validateFilters(filtersObj) {
+function clearListState({ resetPage = false } = {}) {
+  items.value = [];
+  pagination.total = 0;
+  pagination.total_pages = 1;
+  if (resetPage) {
+    pagination.page = 1;
+  }
+}
+
+function applyStateFromRouteQuery(queryObj) {
+  const defaultRange = getDefaultDateRange();
+  const hasDateQuery =
+    Object.prototype.hasOwnProperty.call(queryObj, 'from_date') ||
+    Object.prototype.hasOwnProperty.call(queryObj, 'to_date');
+
+  const nextMode = readQueryString(queryObj.mode) === 'user' ? 'user' : 'book';
+  const nextPerPageRaw = Number(readQueryString(queryObj.per_page));
+  const nextPerPage = nextPerPageRaw === 20 ? 20 : 10;
+  const nextPageRaw = Number(readQueryString(queryObj.page));
+  const nextPage = Number.isInteger(nextPageRaw) && nextPageRaw >= 1 ? nextPageRaw : 1;
+
+  const nextBook = readQueryString(queryObj.book);
+  const nextReader = readQueryString(queryObj.reader);
+  const nextFromDate = hasDateQuery ? readQueryString(queryObj.from_date) : defaultRange.from_date;
+  const nextToDate = hasDateQuery ? readQueryString(queryObj.to_date) : defaultRange.to_date;
+
+  mode.value = nextMode;
+  renderedMode.value = nextMode;
+
+  form.book = nextBook;
+  form.reader = nextReader;
+  form.from_date = nextFromDate;
+  form.to_date = nextToDate;
+
+  appliedFilters.book = nextBook.trim();
+  appliedFilters.reader = nextReader.trim();
+  appliedFilters.from_date = nextFromDate.trim();
+  appliedFilters.to_date = nextToDate.trim();
+
+  clearListState();
+  pagination.page = nextPage;
+  pagination.per_page = nextPerPage;
+
+  return { hasDateQuery };
+}
+
+function validateFilters(filtersObj, { checkDates = true } = {}) {
   let valid = true;
   const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
-  if (filtersObj.from_date && !datePattern.test(filtersObj.from_date)) {
-    fieldErrors.from_date = 'Ngày mượn từ không đúng định dạng YYYY-MM-DD.';
+  if ([...filtersObj.book].length > 100) {
+    fieldErrors.book = 'Từ khóa sách tối đa 100 ký tự.';
     valid = false;
   }
-  if (filtersObj.to_date && !datePattern.test(filtersObj.to_date)) {
-    fieldErrors.to_date = 'Ngày mượn đến không đúng định dạng YYYY-MM-DD.';
+  if ([...filtersObj.reader].length > 100) {
+    fieldErrors.reader = 'Từ khóa bạn đọc tối đa 100 ký tự.';
     valid = false;
+  }
+
+  if (!checkDates) {
+    return valid;
+  }
+
+  if (filtersObj.from_date) {
+    if (!datePattern.test(filtersObj.from_date)) {
+      fieldErrors.from_date = 'Ngày mượn từ không đúng định dạng YYYY-MM-DD.';
+      valid = false;
+    } else if (!isValidCalendarDate(filtersObj.from_date)) {
+      fieldErrors.from_date = 'Ngày mượn từ không phải ngày hợp lệ.';
+      valid = false;
+    }
+  }
+  if (filtersObj.to_date) {
+    if (!datePattern.test(filtersObj.to_date)) {
+      fieldErrors.to_date = 'Ngày mượn đến không đúng định dạng YYYY-MM-DD.';
+      valid = false;
+    } else if (!isValidCalendarDate(filtersObj.to_date)) {
+      fieldErrors.to_date = 'Ngày mượn đến không phải ngày hợp lệ.';
+      valid = false;
+    }
   }
   if (
     valid &&
@@ -334,7 +410,13 @@ function validateFilters(filtersObj) {
   return valid;
 }
 
-function syncUrlQuery() {
+let lastSyncedFullPath = '';
+let isUnmounted = false;
+
+async function syncUrlQuery() {
+  if (isUnmounted || route.path !== '/admin/history') {
+    return;
+  }
   const query = {
     mode: mode.value,
     from_date: appliedFilters.from_date,
@@ -348,15 +430,27 @@ function syncUrlQuery() {
   if (appliedFilters.reader) {
     query.reader = appliedFilters.reader;
   }
-  router.replace({ path: '/admin/history', query }).catch(() => {});
+  const targetLocation = { path: '/admin/history', query };
+  const resolvedFullPath = router.resolve(targetLocation).fullPath;
+  if (resolvedFullPath === route.fullPath) {
+    return;
+  }
+  lastSyncedFullPath = resolvedFullPath;
+  await router.replace(targetLocation);
 }
 
 let activeRequestId = 0;
 
+onBeforeUnmount(() => {
+  isUnmounted = true;
+  activeRequestId += 1;
+});
+
 async function fetchSummary({ useDefaultServerRange = false } = {}) {
   clearErrors();
 
-  if (!useDefaultServerRange && !validateFilters(appliedFilters)) {
+  if (!validateFilters(appliedFilters, { checkDates: !useDefaultServerRange })) {
+    clearListState({ resetPage: true });
     return;
   }
 
@@ -386,16 +480,16 @@ async function fetchSummary({ useDefaultServerRange = false } = {}) {
       query,
     });
 
-    if (requestId !== activeRequestId) {
+    if (isUnmounted || requestId !== activeRequestId) {
       return;
     }
 
     const data = res.data || {};
+    const resolvedMode =
+      data.mode === 'book' || data.mode === 'user' ? data.mode : mode.value;
+    mode.value = resolvedMode;
+    renderedMode.value = resolvedMode;
     items.value = Array.isArray(data.items) ? data.items : [];
-
-    if (data.mode === 'book' || data.mode === 'user') {
-      mode.value = data.mode;
-    }
 
     if (data.filters && typeof data.filters === 'object') {
       const serverFrom = data.filters.from_date ?? '';
@@ -415,9 +509,9 @@ async function fetchSummary({ useDefaultServerRange = false } = {}) {
       pagination.total_pages = Number(data.pagination.total_pages) || 1;
     }
 
-    syncUrlQuery();
+    await syncUrlQuery();
   } catch (err) {
-    if (requestId !== activeRequestId) {
+    if (isUnmounted || requestId !== activeRequestId) {
       return;
     }
     if (err?.code === 401) {
@@ -429,6 +523,8 @@ async function fetchSummary({ useDefaultServerRange = false } = {}) {
       await router.push('/user');
       return;
     }
+
+    clearListState({ resetPage: true });
 
     const serverErrors = err?.errors && typeof err.errors === 'object' ? err.errors : {};
     let hasFieldError = false;
@@ -442,7 +538,7 @@ async function fetchSummary({ useDefaultServerRange = false } = {}) {
       generalError.value = err?.message || 'Không thể tải dữ liệu lịch sử mượn.';
     }
   } finally {
-    if (requestId === activeRequestId) {
+    if (!isUnmounted && requestId === activeRequestId) {
       loading.value = false;
     }
   }
@@ -491,11 +587,15 @@ function handleModeChange(event) {
     return;
   }
   mode.value = nextMode;
-  pagination.page = 1;
+  renderedMode.value = nextMode;
+  clearListState({ resetPage: true });
   fetchSummary();
 }
 
 function handlePageChange({ page, perPage }) {
+  if (loading.value) {
+    return;
+  }
   pagination.page = page;
   pagination.per_page = perPage;
   fetchSummary();
@@ -542,7 +642,20 @@ function buildUserDetailRoute(userId) {
   };
 }
 
-onMounted(() => {
-  fetchSummary({ useDefaultServerRange: !hasInitialDateQuery });
-});
+watch(
+  () => route.fullPath,
+  (newFullPath) => {
+    if (route.path !== '/admin/history') {
+      return;
+    }
+    if (lastSyncedFullPath && newFullPath === lastSyncedFullPath) {
+      lastSyncedFullPath = '';
+      return;
+    }
+    lastSyncedFullPath = '';
+    const { hasDateQuery } = applyStateFromRouteQuery(route.query);
+    fetchSummary({ useDefaultServerRange: !hasDateQuery });
+  },
+  { immediate: true }
+);
 </script>

@@ -33,6 +33,10 @@ class TransactionModel
             $countStmt->execute();
             $total = (int) $countStmt->fetchColumn();
 
+            $totalPages = max(1, (int) ceil($total / $pagination['per_page']));
+            $page = min($pagination['page'], $totalPages);
+            $offset = ($page - 1) * $pagination['per_page'];
+
             $listSql = 'SELECT'
                 . ' u.id AS user_id,'
                 . ' u.user_code AS user_code,'
@@ -51,7 +55,7 @@ class TransactionModel
             $listStmt = $this->db->prepare($listSql);
             $this->bindFilterParams($listStmt, $params);
             $listStmt->bindValue(':limit', $pagination['per_page'], PDO::PARAM_INT);
-            $listStmt->bindValue(':offset', $pagination['offset'], PDO::PARAM_INT);
+            $listStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
             $listStmt->execute();
 
             $items = array_map([$this, 'normalizeUserSummaryRow'], $listStmt->fetchAll());
@@ -61,6 +65,10 @@ class TransactionModel
             $this->bindFilterParams($countStmt, $params);
             $countStmt->execute();
             $total = (int) $countStmt->fetchColumn();
+
+            $totalPages = max(1, (int) ceil($total / $pagination['per_page']));
+            $page = min($pagination['page'], $totalPages);
+            $offset = ($page - 1) * $pagination['per_page'];
 
             $listSql = 'SELECT'
                 . ' b.id AS book_id,'
@@ -80,7 +88,7 @@ class TransactionModel
             $listStmt = $this->db->prepare($listSql);
             $this->bindFilterParams($listStmt, $params);
             $listStmt->bindValue(':limit', $pagination['per_page'], PDO::PARAM_INT);
-            $listStmt->bindValue(':offset', $pagination['offset'], PDO::PARAM_INT);
+            $listStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
             $listStmt->execute();
 
             $items = array_map([$this, 'normalizeBookSummaryRow'], $listStmt->fetchAll());
@@ -90,10 +98,10 @@ class TransactionModel
             'mode' => $mode,
             'items' => $items,
             'pagination' => [
-                'page' => $pagination['page'],
+                'page' => $page,
                 'per_page' => $pagination['per_page'],
                 'total' => $total,
-                'total_pages' => max(1, (int) ceil($total / $pagination['per_page'])),
+                'total_pages' => $totalPages,
             ],
         ];
     }
@@ -172,8 +180,14 @@ class TransactionModel
      * @param array{book: string, reader: string, from_date: ?string, to_date: ?string} $filters
      * @param array{page: int, per_page: int, offset: int} $pagination
      */
-    public function findHistoryDetail(string $targetType, int $targetId, array $filters, array $pagination): array
-    {
+    public function findHistoryDetail(
+        string $targetType,
+        int $targetId,
+        array $filters,
+        array $pagination,
+        ?string $today = null
+    ): array {
+        $todayDate = $today ?? (new DateTimeImmutable('today'))->format('Y-m-d');
         $effectiveFilters = [
             'book' => $targetType === 'user' ? $filters['book'] : '',
             'reader' => $targetType === 'book' ? $filters['reader'] : '',
@@ -211,6 +225,9 @@ class TransactionModel
         ];
 
         $total = (int) $summaryRow['borrow_count'];
+        $totalPages = max(1, (int) ceil($total / $pagination['per_page']));
+        $page = min($pagination['page'], $totalPages);
+        $offset = ($page - 1) * $pagination['per_page'];
 
         $listSql = 'SELECT'
             . ' bt.id,'
@@ -227,7 +244,7 @@ class TransactionModel
             . ' bt.return_actual_date,'
             . ' bt.renew_count,'
             . ' bt.description,'
-            . ' DATEDIFF(CURDATE(), bt.return_plan_date) AS overdue_days,'
+            . ' DATEDIFF(:today, bt.return_plan_date) AS overdue_days,'
             . ' CASE WHEN bt.return_actual_date IS NOT NULL THEN DATEDIFF(bt.return_actual_date, bt.return_plan_date) ELSE NULL END AS late_days'
             . $baseFrom
             . $whereSql
@@ -235,10 +252,11 @@ class TransactionModel
             . ' LIMIT :limit OFFSET :offset';
 
         $listStmt = $this->db->prepare($listSql);
+        $listStmt->bindValue(':today', $todayDate, PDO::PARAM_STR);
         $listStmt->bindValue(':target_id', $targetId, PDO::PARAM_INT);
         $this->bindFilterParams($listStmt, $params);
         $listStmt->bindValue(':limit', $pagination['per_page'], PDO::PARAM_INT);
-        $listStmt->bindValue(':offset', $pagination['offset'], PDO::PARAM_INT);
+        $listStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
         $listStmt->execute();
 
         return [
@@ -249,10 +267,10 @@ class TransactionModel
             ],
             'items' => array_map([$this, 'normalizeDetailRow'], $listStmt->fetchAll()),
             'pagination' => [
-                'page' => $pagination['page'],
+                'page' => $page,
                 'per_page' => $pagination['per_page'],
                 'total' => $total,
-                'total_pages' => max(1, (int) ceil($total / $pagination['per_page'])),
+                'total_pages' => $totalPages,
             ],
         ];
     }

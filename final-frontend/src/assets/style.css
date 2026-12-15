@@ -776,6 +776,11 @@ table.lst td.num {
   cursor: default;
 }
 
+.pg .pn button.on:disabled {
+  color: #fff;
+  opacity: 0.65;
+}
+
 .pg .pn .ellipsis {
   display: inline-flex;
   align-items: center;

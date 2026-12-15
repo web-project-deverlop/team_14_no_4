@@ -3,7 +3,7 @@
     <div class="pg-left">
       <label>
         Hiển thị
-        <select :value="perPage" aria-label="Số dòng mỗi trang" @change="onPerPageChange">
+        <select :value="perPage" :disabled="disabled" aria-label="Số dòng mỗi trang" @change="onPerPageChange">
           <option v-for="opt in perPageOptions" :key="opt" :value="opt">
             {{ opt }} dòng/trang
           </option>
@@ -17,7 +17,7 @@
         type="button"
         title="Trang đầu"
         aria-label="Trang đầu"
-        :disabled="safePage <= 1"
+        :disabled="disabled || safePage <= 1"
         @click="goToPage(1)"
       >
         «
@@ -26,7 +26,7 @@
         type="button"
         title="Trang trước"
         aria-label="Trang trước"
-        :disabled="safePage <= 1"
+        :disabled="disabled || safePage <= 1"
         @click="goToPage(safePage - 1)"
       >
         ‹
@@ -39,6 +39,7 @@
           type="button"
           :class="{ on: item === safePage }"
           :aria-current="item === safePage ? 'page' : undefined"
+          :disabled="disabled"
           @click="goToPage(item)"
         >
           {{ item }}
@@ -49,7 +50,7 @@
         type="button"
         title="Trang sau"
         aria-label="Trang sau"
-        :disabled="safePage >= computedTotalPages"
+        :disabled="disabled || safePage >= computedTotalPages"
         @click="goToPage(safePage + 1)"
       >
         ›
@@ -58,7 +59,7 @@
         type="button"
         title="Trang cuối"
         aria-label="Trang cuối"
-        :disabled="safePage >= computedTotalPages"
+        :disabled="disabled || safePage >= computedTotalPages"
         @click="goToPage(computedTotalPages)"
       >
         »
@@ -90,6 +91,10 @@ const props = defineProps({
   perPageOptions: {
     type: Array,
     default: () => [10, 20],
+  },
+  disabled: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -136,6 +141,7 @@ const visiblePages = computed(() => {
 });
 
 function goToPage(nextPage) {
+  if (props.disabled) return;
   const clamped = Math.min(Math.max(1, nextPage), computedTotalPages.value);
   if (clamped === safePage.value) return;
   emit('update:page', clamped);
@@ -143,6 +149,7 @@ function goToPage(nextPage) {
 }
 
 function onPerPageChange(event) {
+  if (props.disabled) return;
   const nextPerPage = Number(event.target.value);
   if (!Number.isInteger(nextPerPage) || nextPerPage <= 0) return;
   emit('update:perPage', nextPerPage);

@@ -115,6 +115,7 @@
           :per-page="pagination.per_page"
           :total="pagination.total"
           :total-pages="pagination.total_pages"
+          :disabled="loading"
           @change="handlePageChange"
         />
       </template>
@@ -134,7 +135,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
@@ -249,6 +250,10 @@ function statusTagClass(statusCode) {
 
 let activeRequestId = 0;
 
+onBeforeUnmount(() => {
+  activeRequestId += 1;
+});
+
 async function fetchDetail({ allTime = false } = {}) {
   const requestId = ++activeRequestId;
   errorMessage.value = '';
@@ -355,14 +360,44 @@ function handleShowAllHistory() {
 }
 
 function handlePageChange({ page, perPage }) {
+  if (loading.value) {
+    return;
+  }
   pagination.page = page;
   pagination.per_page = perPage;
   fetchDetail({ allTime: viewingAllTime.value });
 }
 
+function resetDetailState() {
+  target.value = null;
+  items.value = [];
+  summary.borrow_count = 0;
+  summary.borrowing_count = 0;
+  summary.late_return_count = 0;
+  activeFilters.book = '';
+  activeFilters.reader = '';
+  activeFilters.from_date = '';
+  activeFilters.to_date = '';
+  pagination.total = 0;
+  pagination.total_pages = 1;
+}
+
 watch(
   () => [props.targetType, targetId.value, route.fullPath],
-  () => {
+  (nextValues, prevValues) => {
+    if (
+      route.name !== 'admin-history-book-detail' &&
+      route.name !== 'admin-history-user-detail'
+    ) {
+      return;
+    }
+    const targetChanged =
+      !prevValues ||
+      nextValues[0] !== prevValues[0] ||
+      nextValues[1] !== prevValues[1];
+    if (targetChanged) {
+      resetDetailState();
+    }
     viewingAllTime.value = false;
     pagination.page = 1;
     fetchDetail({ allTime: false });

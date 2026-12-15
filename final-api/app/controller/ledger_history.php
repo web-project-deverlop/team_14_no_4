@@ -38,7 +38,8 @@ class LedgerHistoryController
 
         $filters = $this->parseFilters($query);
         $pagination = pagination_10_20($query);
-        $detail = $this->model->findHistoryDetail('book', $bookId, $filters, $pagination);
+        $today = (new DateTimeImmutable('today'))->format('Y-m-d');
+        $detail = $this->model->findHistoryDetail('book', $bookId, $filters, $pagination, $today);
 
         json_response(true, 'Tải chi tiết lịch sử mượn theo sách thành công.', [
             'target_type' => 'book',
@@ -64,7 +65,8 @@ class LedgerHistoryController
 
         $filters = $this->parseFilters($query);
         $pagination = pagination_10_20($query);
-        $detail = $this->model->findHistoryDetail('user', $userId, $filters, $pagination);
+        $today = (new DateTimeImmutable('today'))->format('Y-m-d');
+        $detail = $this->model->findHistoryDetail('user', $userId, $filters, $pagination, $today);
 
         json_response(true, 'Tải chi tiết lịch sử mượn theo bạn đọc thành công.', [
             'target_type' => 'user',
@@ -202,11 +204,11 @@ class LedgerHistoryController
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
     api_init();
-    require_admin();
     require_method(['GET']);
+    require_admin();
 
-    $hasBookId = isset($_GET['book_id']) && (!is_string($_GET['book_id']) || trim($_GET['book_id']) !== '');
-    $hasUserId = isset($_GET['user_id']) && (!is_string($_GET['user_id']) || trim($_GET['user_id']) !== '');
+    $hasBookId = array_key_exists('book_id', $_GET);
+    $hasUserId = array_key_exists('user_id', $_GET);
 
     if ($hasBookId && $hasUserId) {
         throw new ApiException(422, 'Tham số không hợp lệ.', [
