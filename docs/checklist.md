@@ -35,15 +35,15 @@ Theo dõi đầy đủ **32 mục Bắt buộc (BB)**, **3 mục Nâng cao (NC)*
 ### Phần B-Sách & C-Mượn/Trả (TV2 — Vũ Quang Anh)
 | Trạng thái | Mã | Vai trò gốc | Nội dung kiểm tra |
 |---:|---|---|---|
-| [ ] | `No5-List` | B | `[Admin]` Sách > Tìm kiếm, lọc thể loại, lọc nhiều trạng thái Còn/Hết, tính động `borrowed_count`/`available_count` |
-| [ ] | `No5-Del` | B | `[Admin]` Sách > Xóa sách (chặn nếu đã từng có phiếu mượn kể cả đã trả, xóa file bìa) |
-| [ ] | `No6` | B | `[Admin]` Sách > Đăng ký sách mới (3 bước, bỏ `-` ISBN kiểm 10/13 số không trùng, upload bìa ≤ 2MB) |
-| [ ] | `No7` | B | `[Admin]` Sách > Sửa sách (3 bước, `quantity >= borrowed_count`, giữ ảnh cũ nếu không đổi) |
-| [ ] | `No11-Search` | C | `[Admin]` Mượn sách > Tìm bạn đọc `status = 1`, tìm sách còn cuốn, hiển thị hạn mức & hạn trả mặc định |
-| [ ] | `No11-Create` | C | `[Admin]` Mượn sách > 3 bước, kiểm đủ 4 điều kiện, khóa `SELECT ... FOR UPDATE` khi lưu |
-| [ ] | `No12-List` | C | `[Admin]` Sổ cái > Mặc định Đang mượn + Quá hạn, `ORDER BY return_plan_date ASC`, lọc đủ 4 nhóm quá hạn |
-| [ ] | `No12-Return` | C | `[Admin]` Sổ cái > Ghi nhận trả sách (`WHERE return_actual_date IS NULL`, chống trả lặp) |
-| [ ] | `No12-Renew` | C | `[Admin]` Sổ cái > Gia hạn phiếu (đúng hạn, chưa quá `max_renew`, dùng chung `loan_rule.php`) |
+| [x] | `No5-List` | B | `[Admin]` Sách > Tìm kiếm, lọc thể loại, lọc nhiều trạng thái Còn/Hết, tính động `borrowed_count`/`available_count` |
+| [x] | `No5-Del` | B | `[Admin]` Sách > Xóa sách (chặn nếu đã từng có phiếu mượn kể cả đã trả, xóa file bìa) |
+| [x] | `No6` | B | `[Admin]` Sách > Đăng ký sách mới (3 bước, bỏ `-` ISBN kiểm 10/13 số không trùng, upload bìa ≤ 2MB) |
+| [x] | `No7` | B | `[Admin]` Sách > Sửa sách (3 bước, `quantity >= borrowed_count`, giữ ảnh cũ nếu không đổi) |
+| [x] | `No11-Search` | C | `[Admin]` Mượn sách > Tìm bạn đọc `status = 1`, tìm sách còn cuốn, hiển thị hạn mức & hạn trả mặc định |
+| [x] | `No11-Create` | C | `[Admin]` Mượn sách > 3 bước, kiểm đủ 4 điều kiện, khóa `SELECT ... FOR UPDATE` khi lưu |
+| [x] | `No12-List` | C | `[Admin]` Sổ cái > Mặc định Đang mượn + Quá hạn, `ORDER BY return_plan_date ASC`, lọc đủ 4 nhóm quá hạn |
+| [x] | `No12-Return` | C | `[Admin]` Sổ cái > Ghi nhận trả sách (`WHERE return_actual_date IS NULL`, chống trả lặp) |
+| [x] | `No12-Renew` | C | `[Admin]` Sổ cái > Gia hạn phiếu (đúng hạn, chưa quá `max_renew`, dùng chung `loan_rule.php`) |
 
 ---
 
@@ -54,12 +54,12 @@ Theo dõi đầy đủ **32 mục Bắt buộc (BB)**, **3 mục Nâng cao (NC)*
 | [x] | `No10` | B | TV1 (Việt) | `[Admin]` Bạn đọc > Sửa thông tin (3 bước, MK mới & avatar tùy chọn, bổ sung `user_code`/`type`) |
 | [x] | `No16-Info` | A | TV1 (Việt) | `[User]` Hồ sơ cá nhân > Xem (`user_code` rỗng hiện `"(chưa cấp)"`), cập nhật tên & avatar |
 | [x] | `No16-Pass` | A | TV1 (Việt) | `[User]` Hồ sơ cá nhân > Đổi mật khẩu (verify MK cũ, MK mới khác MK cũ, `session_regenerate_id(true)`) |
-| [ ] | `No17-List` | B | TV2 (Quang Anh) | `[Public]` OPAC > Tìm kiếm công khai, lọc thể loại/còn sách, sách hết hiện `MIN(return_plan_date)` |
-| [ ] | `No17-Detail` | B | TV2 (Quang Anh) | `[Public]` OPAC > Trang Vue chi tiết sách `/books/:id` (BB) |
-| [ ] | `No18-List` | C | TV2 (Quang Anh) | `[User]` Sách của tôi > 3 thẻ KPI + bảng Đang mượn + bảng Lịch sử đã trả (phân trang `10`) |
-| [ ] | `No18-Renew` | C | TV2 (Quang Anh) | `[User]` Sách của tôi > Tự gia hạn (dùng chung `loan_rule.php`, bắt buộc `AND user_id = :uid`) |
-| [ ] | `Dash-KPI` | C | TV2 (Quang Anh) | `[Admin]` Trang chủ > 4 thẻ Tổng quan hôm nay (Sách, Đang mượn, Quá hạn, Đến hạn trong 3 ngày) |
-| [ ] | `Dash-Top5` | C | TV2 (Quang Anh) | `[Admin]` Trang chủ > Bảng Top 5 phiếu quá hạn lâu nhất |
+| [x] | `No17-List` | B | TV2 (Quang Anh) | `[Public]` OPAC > Tìm kiếm công khai, lọc thể loại/còn sách, sách hết hiện `MIN(return_plan_date)` |
+| [x] | `No17-Detail` | B | TV2 (Quang Anh) | `[Public]` OPAC > Trang Vue chi tiết sách `/books/:id` (BB) |
+| [x] | `No18-List` | C | TV2 (Quang Anh) | `[User]` Sách của tôi > 3 thẻ KPI + bảng Đang mượn + bảng Lịch sử đã trả (phân trang `10`) |
+| [x] | `No18-Renew` | C | TV2 (Quang Anh) | `[User]` Sách của tôi > Tự gia hạn (dùng chung `loan_rule.php`, bắt buộc `AND user_id = :uid`) |
+| [x] | `Dash-KPI` | C | TV2 (Quang Anh) | `[Admin]` Trang chủ > 4 thẻ Tổng quan hôm nay (Sách, Đang mượn, Quá hạn, Đến hạn trong 3 ngày) |
+| [x] | `Dash-Top5` | C | TV2 (Quang Anh) | `[Admin]` Trang chủ > Bảng Top 5 phiếu quá hạn lâu nhất |
 
 ---
 
@@ -77,10 +77,10 @@ Theo dõi đầy đủ **32 mục Bắt buộc (BB)**, **3 mục Nâng cao (NC)*
 
 | Trạng thái | Ca kiểm thử | Kịch bản & kết quả kỳ vọng |
 |---:|---|---|
-| [ ] | **TC-01** | **Luồng nghiệp vụ trọn vẹn:** Bạn đọc → Sách → Mượn → Gia hạn → Trả → kiểm tra tồn kho động và lịch sử mượn cập nhật chính xác. |
-| [ ] | **TC-02** | **Mượn đồng thời cuốn cuối cùng (`book_id = 9`, `quantity = 1`):** Mở 2 trình duyệt cùng xác nhận mượn đồng thời → chỉ 1 phiếu được lưu nhờ `FOR UPDATE`, request còn lại bị từ chối hợp lệ. |
-| [ ] | **TC-03** | **Quá hạn:** Bạn đọc đang có phiếu quá hạn bị chặn mượn thêm sách mới; sổ cái phân loại đúng cả 4 nhóm `1–3`, `4–7`, `8–14`, `>14` ngày. |
-| [ ] | **TC-04** | **Gia hạn sai điều kiện:** Từ chối gia hạn đối với phiếu đã quá hạn, phiếu đã đạt `max_renew` (`renew_count = 1`), và phiếu đã trả. |
-| [ ] | **TC-05** | **Chống IDOR khi bạn đọc tự gia hạn:** User A gọi trực tiếp `POST /app/controller/my_books.php?action=renew` với `id` phiếu của User B → bị từ chối, không thay đổi DB. |
-| [ ] | **TC-06** | **Chống trả lặp:** Gửi 2 request trả cùng một phiếu đang mở → request 1 thành công, request 2 trả lỗi `"Phiếu đã được trả trước đó."`. |
-| [ ] | **TC-07** | **Thu hồi phiên khi bị khóa:** Admin khóa tài khoản User đang đăng nhập (`status = 2`) → request kế tiếp của User đó bị trả `401` và đăng xuất ngay lập tức. |
+| [x] | **TC-01** | **Luồng nghiệp vụ trọn vẹn:** Bạn đọc → Sách → Mượn → Gia hạn → Trả → kiểm tra tồn kho động và lịch sử mượn cập nhật chính xác. |
+| [x] | **TC-02** | **Mượn đồng thời cuốn cuối cùng (`book_id = 9`, `quantity = 1`):** Mở 2 trình duyệt cùng xác nhận mượn đồng thời → chỉ 1 phiếu được lưu nhờ `FOR UPDATE`, request còn lại bị từ chối hợp lệ. |
+| [x] | **TC-03** | **Quá hạn:** Bạn đọc đang có phiếu quá hạn bị chặn mượn thêm sách mới; sổ cái phân loại đúng cả 4 nhóm `1–3`, `4–7`, `8–14`, `>14` ngày. |
+| [x] | **TC-04** | **Gia hạn sai điều kiện:** Từ chối gia hạn đối với phiếu đã quá hạn, phiếu đã đạt `max_renew` (`renew_count = 1`), và phiếu đã trả. |
+| [x] | **TC-05** | **Chống IDOR khi bạn đọc tự gia hạn:** User A gọi trực tiếp `POST /app/controller/my_books.php?action=renew` với `id` phiếu của User B → bị từ chối, không thay đổi DB. |
+| [x] | **TC-06** | **Chống trả lặp:** Gửi 2 request trả cùng một phiếu đang mở → request 1 thành công, request 2 trả lỗi `"Phiếu đã được trả trước đó."`. |
+| [x] | **TC-07** | **Thu hồi phiên khi bị khóa:** Admin khóa tài khoản User đang đăng nhập (`status = 2`) → request kế tiếp của User đó bị trả `401` và đăng xuất ngay lập tức. |

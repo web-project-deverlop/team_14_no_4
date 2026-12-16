@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../common/api.php';
+require_once __DIR__ . '/../common/loan_rule.php';
+
 // Model chi truy van CSDL bang PDO prepared statements; khong doc $_GET/$_POST/$_SESSION va khong goi json_response().
 class TransactionModel
 {
@@ -309,7 +312,7 @@ class TransactionModel
             $bookPattern = '%' . $this->escapeLike($filters['book']) . '%';
             $isbnCompact = str_replace('-', '', $filters['book']);
             if ($isbnCompact !== '') {
-                $conditions[] = "(b.name LIKE :book_name ESCAPE '!' OR COALESCE(b.isbn, '') LIKE :book_isbn ESCAPE '!')";
+                $conditions[] = "(b.name LIKE :book_name ESCAPE '!' OR REPLACE(COALESCE(b.isbn, ''), '-', '') LIKE :book_isbn ESCAPE '!')";
                 $params[':book_name'] = $bookPattern;
                 $params[':book_isbn'] = '%' . $this->escapeLike($isbnCompact) . '%';
             } else {
@@ -442,5 +445,1070 @@ class TransactionModel
     private function escapeLike(string $value): string
     {
         return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
+    }
+
+    /**
+     * Tim ban doc dang hoat dong (status = 1) de lap phieu muon (No11).
+     */
+    public function searchActiveReadersForLoan(string $q, string $today, int $limit = 15): array
+    {
+        $limit = max(1, min($limit, 100));
+        $keyword = trim($q);
+
+        $where = ['u.status = 1'];
+        $params = [];
+
+        if ($keyword !== '') {
+            $pattern = '%' . $this->escapeLike($keyword) . '%';
+            $where[] = "(u.name LIKE :q_name ESCAPE '!' OR COALESCE(u.user_code, '') LIKE :q_code ESCAPE '!' OR u.email LIKE :q_email ESCAPE '!')";
+            $params[':q_name'] = $pattern;
+            $params[':q_code'] = $pattern;
+            $params[':q_email'] = $pattern;
+        }
+
+        $sql = 'SELECT'
+            . ' u.id,'
+            . ' u.user_code,'
+            . ' u.name,'
+            . ' u.email,'
+            . ' u.type,'
+            . ' u.status,'
+            . ' COUNT(bt.id) AS open_loans_count,'
+            . ' COALESCE(SUM(CASE WHEN bt.id IS NOT NULL AND bt.return_plan_date < :today_1 THEN 1 ELSE 0 END), 0) AS overdue_loans_count'
+            . ' FROM users u'
+            . ' LEFT JOIN book_transactions bt ON bt.user_id = u.id AND bt.return_actual_date IS NULL'
+            . ' WHERE ' . implode(' AND ', $where)
+            . ' GROUP BY u.id, u.user_code, u.name, u.email, u.type, u.status'
+            . ' ORDER BY u.name ASC, u.id ASC'
+            . ' LIMIT :limit';
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':today_1', $today, PDO::PARAM_STR);
+        $this->bindFilterParams($stmt, $params);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $rulesCache = [];
+        $items = [];
+
+        foreach ($stmt->fetchAll() as $row) {
+            $type = (int) $row['type'];
+            if (!isset($rulesCache[$type])) {
+                $rulesCache[$type] = loan_rule_get_by_user_type($this->db, $type);
+            }
+            $rule = $rulesCache[$type];
+            $maxBooks = (int) $rule['max_books'];
+            $openLoans = (int) $row['open_loans_count'];
+            $overdueLoans = (int) $row['overdue_loans_count'];
+            $status = (int) $row['status'];
+            $userCode = $row['user_code'] === null ? null : (string) $row['user_code'];
+            $name = (string) $row['name'];
+
+            $canBorrow = ($status === 1 && $overdueLoans === 0 && $openLoans < $maxBooks);
+            $blockReason = '';
+            if ($status !== 1) {
+                $blockReason = 'Tài khoản bạn đọc chưa hoạt động hoặc đang bị khóa.';
+            } elseif ($overdueLoans > 0) {
+                $blockReason = 'Bạn đọc đang có ' . $overdueLoans . ' sách quá hạn chưa trả.';
+            } elseif ($openLoans >= $maxBooks) {
+                $blockReason = 'Bạn đọc đã mượn đạt hạn mức tối đa (' . $openLoans . '/' . $maxBooks . ' quyển).';
+            }
+
+            $items[] = [
+                'id' => (int) $row['id'],
+                'user_code' => $userCode,
+                'name' => $name,
+                'display_name' => $this->formatUserDisplay($userCode, $name),
+                'email' => (string) $row['email'],
+                'type' => $type,
+                'type_label' => $this->formatUserTypeLabel($type),
+                'open_loans_count' => $openLoans,
+                'overdue_loans_count' => $overdueLoans,
+                'rule' => $rule,
+                'remaining_quota' => max(0, $maxBooks - $openLoans),
+                'default_due_date' => loan_rule_default_due_date($today, (int) $rule['loan_days']),
+                'can_borrow' => $canBorrow,
+                'block_reason' => $blockReason,
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Tim sach con ban co san de cho muon (No11).
+     */
+    public function searchAvailableBooksForLoan(string $q, int $limit = 15): array
+    {
+        $limit = max(1, min($limit, 100));
+        $keyword = trim($q);
+
+        $whereSql = '';
+        $params = [];
+
+        if ($keyword !== '') {
+            $pattern = '%' . $this->escapeLike($keyword) . '%';
+            $isbnCompact = str_replace('-', '', $keyword);
+            $isbnPattern = $isbnCompact !== '' ? ('%' . $this->escapeLike($isbnCompact) . '%') : $pattern;
+
+            $whereSql = " WHERE (b.name LIKE :q_name ESCAPE '!' OR b.author LIKE :q_author ESCAPE '!' OR REPLACE(COALESCE(b.isbn, ''), '-', '') LIKE :q_isbn ESCAPE '!')";
+            $params[':q_name'] = $pattern;
+            $params[':q_author'] = $pattern;
+            $params[':q_isbn'] = $isbnPattern;
+        }
+
+        $sql = 'SELECT'
+            . ' b.id,'
+            . ' b.isbn,'
+            . ' b.name,'
+            . ' b.author,'
+            . ' c.name AS category_name,'
+            . ' b.shelf,'
+            . ' b.quantity,'
+            . ' b.cover,'
+            . ' COUNT(bt.id) AS borrowed_count,'
+            . ' (b.quantity - COUNT(bt.id)) AS available_count'
+            . ' FROM books b'
+            . ' INNER JOIN categories c ON c.id = b.category_id'
+            . ' LEFT JOIN book_transactions bt ON bt.book_id = b.id AND bt.return_actual_date IS NULL'
+            . $whereSql
+            . ' GROUP BY b.id, b.isbn, b.name, b.author, c.name, b.shelf, b.quantity, b.cover'
+            . ' HAVING (b.quantity - COUNT(bt.id)) > 0'
+            . ' ORDER BY b.name ASC, b.id ASC'
+            . ' LIMIT :limit';
+
+        $stmt = $this->db->prepare($sql);
+        $this->bindFilterParams($stmt, $params);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $items = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $items[] = [
+                'id' => (int) $row['id'],
+                'isbn' => $row['isbn'] === null ? null : (string) $row['isbn'],
+                'name' => (string) $row['name'],
+                'author' => (string) $row['author'],
+                'category_name' => (string) $row['category_name'],
+                'shelf' => (string) $row['shelf'],
+                'quantity' => (int) $row['quantity'],
+                'borrowed_count' => (int) $row['borrowed_count'],
+                'available_count' => (int) $row['available_count'],
+                'cover' => (string) $row['cover'],
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Kiem tra du 4 dieu kien nghiep vu va du lieu truoc khi lap phieu muon (No11).
+     */
+    public function validateLoanCreation(
+        int $userId,
+        int $bookId,
+        ?string $returnPlanDate,
+        string $description,
+        string $today
+    ): array {
+        $errors = [];
+
+        $userStmt = $this->db->prepare(
+            'SELECT id, user_code, name, email, type, status FROM users WHERE id = :id LIMIT 1'
+        );
+        $userStmt->bindValue(':id', $userId, PDO::PARAM_INT);
+        $userStmt->execute();
+        $userRow = $userStmt->fetch();
+
+        $rule = null;
+        $openLoans = 0;
+        $overdueLoans = 0;
+
+        if ($userRow === false) {
+            $errors['user_id'] = 'Không tìm thấy bạn đọc.';
+        } else {
+            $userStatus = (int) $userRow['status'];
+            $userType = (int) $userRow['type'];
+            $rule = loan_rule_get_by_user_type($this->db, $userType);
+
+            $userLoansStmt = $this->db->prepare(
+                'SELECT'
+                . ' COUNT(*) AS open_loans,'
+                . ' COALESCE(SUM(CASE WHEN return_plan_date < :today_1 THEN 1 ELSE 0 END), 0) AS overdue_loans'
+                . ' FROM book_transactions'
+                . ' WHERE user_id = :user_id AND return_actual_date IS NULL'
+            );
+            $userLoansStmt->bindValue(':today_1', $today, PDO::PARAM_STR);
+            $userLoansStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $userLoansStmt->execute();
+            $loanCounts = $userLoansStmt->fetch() ?: ['open_loans' => 0, 'overdue_loans' => 0];
+
+            $openLoans = (int) $loanCounts['open_loans'];
+            $overdueLoans = (int) $loanCounts['overdue_loans'];
+
+            if ($userStatus !== 1) {
+                $errors['user_id'] = 'Tài khoản bạn đọc chưa hoạt động hoặc đang bị khóa.';
+            } elseif ($overdueLoans > 0) {
+                $errors['user_id'] = 'Bạn đọc đang có ' . $overdueLoans . ' sách quá hạn chưa trả.';
+            } elseif ($openLoans >= (int) $rule['max_books']) {
+                $errors['user_id'] = 'Bạn đọc đã mượn đạt hạn mức tối đa (' . $openLoans . '/' . (int) $rule['max_books'] . ' quyển).';
+            }
+        }
+
+        $bookStmt = $this->db->prepare(
+            'SELECT b.id, b.isbn, b.name, b.author, b.shelf, b.quantity, b.cover, c.name AS category_name'
+            . ' FROM books b'
+            . ' INNER JOIN categories c ON c.id = b.category_id'
+            . ' WHERE b.id = :id'
+            . ' LIMIT 1'
+        );
+        $bookStmt->bindValue(':id', $bookId, PDO::PARAM_INT);
+        $bookStmt->execute();
+        $bookRow = $bookStmt->fetch();
+
+        $borrowedCount = 0;
+        $availableCount = 0;
+
+        if ($bookRow === false) {
+            $errors['book_id'] = 'Không tìm thấy đầu sách.';
+        } else {
+            $bookLoansStmt = $this->db->prepare(
+                'SELECT COUNT(*) FROM book_transactions WHERE book_id = :book_id AND return_actual_date IS NULL'
+            );
+            $bookLoansStmt->bindValue(':book_id', $bookId, PDO::PARAM_INT);
+            $bookLoansStmt->execute();
+            $borrowedCount = (int) $bookLoansStmt->fetchColumn();
+            $availableCount = (int) $bookRow['quantity'] - $borrowedCount;
+
+            if ($availableCount <= 0) {
+                $errors['book_id'] = 'Sách hiện đã hết bản có sẵn để mượn.';
+            }
+        }
+
+        $dueDate = $this->resolveAndValidateReturnPlanDate($returnPlanDate, $today, $rule, $errors);
+        $desc = $this->validateLoanDescription($description, $errors);
+
+        if ($errors !== []) {
+            throw new ApiException(422, 'Dữ liệu lập phiếu mượn không hợp lệ.', $errors);
+        }
+
+        $userCode = $userRow['user_code'] === null ? null : (string) $userRow['user_code'];
+        $userName = (string) $userRow['name'];
+        $userType = (int) $userRow['type'];
+
+        return [
+            'user' => [
+                'id' => (int) $userRow['id'],
+                'user_code' => $userCode,
+                'name' => $userName,
+                'display_name' => $this->formatUserDisplay($userCode, $userName),
+                'email' => (string) $userRow['email'],
+                'type' => $userType,
+                'type_label' => $this->formatUserTypeLabel($userType),
+                'open_loans_count' => $openLoans,
+                'overdue_loans_count' => $overdueLoans,
+                'remaining_quota' => max(0, (int) $rule['max_books'] - $openLoans),
+            ],
+            'book' => [
+                'id' => (int) $bookRow['id'],
+                'isbn' => $bookRow['isbn'] === null ? null : (string) $bookRow['isbn'],
+                'name' => (string) $bookRow['name'],
+                'author' => (string) $bookRow['author'],
+                'category_name' => (string) $bookRow['category_name'],
+                'shelf' => (string) $bookRow['shelf'],
+                'quantity' => (int) $bookRow['quantity'],
+                'borrowed_count' => $borrowedCount,
+                'available_count' => $availableCount,
+                'cover' => (string) $bookRow['cover'],
+            ],
+            'rule' => $rule,
+            'borrowed_date' => $today,
+            'return_plan_date' => $dueDate,
+            'description' => $desc,
+        ];
+    }
+
+    /**
+     * Lap phieu muon moi trong transaction + khoa dong FOR UPDATE chong race condition (No11).
+     */
+    public function createLoanAtomic(
+        int $userId,
+        int $bookId,
+        int $adminId,
+        ?string $returnPlanDate,
+        string $description,
+        string $today
+    ): array {
+        $inputErrors = [];
+        $desc = $this->validateLoanDescription($description, $inputErrors);
+        $parsedDueDate = null;
+
+        if ($returnPlanDate !== null && trim($returnPlanDate) !== '') {
+            $parsedDueDate = $this->resolveAndValidateReturnPlanDate($returnPlanDate, $today, null, $inputErrors);
+        }
+
+        if ($inputErrors !== []) {
+            throw new ApiException(422, 'Dữ liệu lập phiếu mượn không hợp lệ.', $inputErrors);
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $bookStmt = $this->db->prepare('SELECT * FROM books WHERE id = :book_id FOR UPDATE');
+            $bookStmt->bindValue(':book_id', $bookId, PDO::PARAM_INT);
+            $bookStmt->execute();
+            $bookRow = $bookStmt->fetch();
+
+            $userStmt = $this->db->prepare('SELECT * FROM users WHERE id = :user_id FOR UPDATE');
+            $userStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $userStmt->execute();
+            $userRow = $userStmt->fetch();
+
+            if ($userRow === false) {
+                throw new ApiException(422, 'Dữ liệu lập phiếu mượn không hợp lệ.', [
+                    'user_id' => 'Không tìm thấy bạn đọc.',
+                ]);
+            }
+
+            if ($bookRow === false) {
+                throw new ApiException(422, 'Dữ liệu lập phiếu mượn không hợp lệ.', [
+                    'book_id' => 'Không tìm thấy đầu sách.',
+                ]);
+            }
+
+            if ((int) $userRow['status'] !== 1) {
+                throw new ApiException(409, 'Tài khoản bạn đọc chưa hoạt động hoặc đang bị khóa.', [
+                    'user_id' => 'Tài khoản bạn đọc chưa hoạt động hoặc đang bị khóa.',
+                ]);
+            }
+
+            $rule = loan_rule_get_by_user_type($this->db, (int) $userRow['type']);
+
+            $userLoansStmt = $this->db->prepare(
+                'SELECT'
+                . ' COUNT(*) AS open_loans,'
+                . ' COALESCE(SUM(CASE WHEN return_plan_date < :today_1 THEN 1 ELSE 0 END), 0) AS overdue_loans'
+                . ' FROM book_transactions'
+                . ' WHERE user_id = :user_id AND return_actual_date IS NULL'
+            );
+            $userLoansStmt->bindValue(':today_1', $today, PDO::PARAM_STR);
+            $userLoansStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $userLoansStmt->execute();
+            $loanCounts = $userLoansStmt->fetch() ?: ['open_loans' => 0, 'overdue_loans' => 0];
+
+            $openLoans = (int) $loanCounts['open_loans'];
+            $overdueLoans = (int) $loanCounts['overdue_loans'];
+
+            if ($overdueLoans > 0) {
+                throw new ApiException(409, 'Bạn đọc đang có sách quá hạn chưa trả.', [
+                    'user_id' => 'Bạn đọc đang có ' . $overdueLoans . ' sách quá hạn chưa trả.',
+                ]);
+            }
+
+            if ($openLoans >= (int) $rule['max_books']) {
+                throw new ApiException(409, 'Bạn đọc đã đạt hạn mức mượn tối đa.', [
+                    'user_id' => 'Bạn đọc đã mượn đạt hạn mức tối đa (' . $openLoans . '/' . (int) $rule['max_books'] . ' quyển).',
+                ]);
+            }
+
+            $bookLoansStmt = $this->db->prepare(
+                'SELECT COUNT(*) FROM book_transactions WHERE book_id = :book_id AND return_actual_date IS NULL'
+            );
+            $bookLoansStmt->bindValue(':book_id', $bookId, PDO::PARAM_INT);
+            $bookLoansStmt->execute();
+            $borrowedCount = (int) $bookLoansStmt->fetchColumn();
+
+            if (((int) $bookRow['quantity'] - $borrowedCount) <= 0) {
+                throw new ApiException(409, 'Sách hiện đã hết bản có sẵn để mượn.', [
+                    'book_id' => 'Sách hiện đã hết bản có sẵn để mượn.',
+                ]);
+            }
+
+            $dueDate = $parsedDueDate ?? loan_rule_default_due_date($today, (int) $rule['loan_days']);
+
+            $insertStmt = $this->db->prepare(
+                'INSERT INTO book_transactions'
+                . ' (book_id, user_id, borrowed_date, return_plan_date, return_actual_date, renew_count, lend_admin_id, return_admin_id, description)'
+                . ' VALUES (:book_id, :user_id, :borrowed_date, :return_plan_date, NULL, 0, :lend_admin_id, NULL, :description)'
+            );
+            $insertStmt->bindValue(':book_id', $bookId, PDO::PARAM_INT);
+            $insertStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $insertStmt->bindValue(':borrowed_date', $today, PDO::PARAM_STR);
+            $insertStmt->bindValue(':return_plan_date', $dueDate, PDO::PARAM_STR);
+            $insertStmt->bindValue(':lend_admin_id', $adminId, PDO::PARAM_INT);
+            $insertStmt->bindValue(':description', $desc, PDO::PARAM_STR);
+            $insertStmt->execute();
+
+            $txId = (int) $this->db->lastInsertId();
+            $this->db->commit();
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
+        }
+
+        $created = $this->findTransactionDetailById($txId, $today);
+        if ($created === null) {
+            throw new ApiException(500, 'Không thể tải lại thông tin phiếu mượn vừa tạo.');
+        }
+
+        return $created;
+    }
+
+    /**
+     * Tra cuu so muon tra (No12) kem bo loc trang thai, nhom qua han, sach, ban doc va khoang ngay muon.
+     *
+     * @param array{status?: string, overdue_group?: string, book?: string, reader?: string, from_date?: ?string, to_date?: ?string} $filters
+     * @param array{page: int, per_page: int, offset: int} $pagination
+     */
+    public function searchLedger(array $filters, array $pagination, string $today): array
+    {
+        $status = isset($filters['status']) && is_string($filters['status']) && trim($filters['status']) !== ''
+            ? trim($filters['status'])
+            : 'active';
+        $overdueGroup = isset($filters['overdue_group']) && is_string($filters['overdue_group'])
+            ? trim($filters['overdue_group'])
+            : '';
+        $bookFilter = isset($filters['book']) && is_string($filters['book']) ? trim($filters['book']) : '';
+        $readerFilter = isset($filters['reader']) && is_string($filters['reader']) ? trim($filters['reader']) : '';
+        $fromDate = isset($filters['from_date']) && is_string($filters['from_date']) && trim($filters['from_date']) !== ''
+            ? trim($filters['from_date'])
+            : null;
+        $toDate = isset($filters['to_date']) && is_string($filters['to_date']) && trim($filters['to_date']) !== ''
+            ? trim($filters['to_date'])
+            : null;
+
+        $conditions = [];
+        $params = [];
+
+        switch ($status) {
+            case 'active':
+                $conditions[] = 'bt.return_actual_date IS NULL';
+                break;
+            case 'borrowing':
+                $conditions[] = 'bt.return_actual_date IS NULL';
+                $conditions[] = 'bt.return_plan_date >= :today_status';
+                $params[':today_status'] = $today;
+                break;
+            case 'overdue':
+                $conditions[] = 'bt.return_actual_date IS NULL';
+                $conditions[] = 'bt.return_plan_date < :today_status';
+                $params[':today_status'] = $today;
+                break;
+            case 'returned':
+                $conditions[] = 'bt.return_actual_date IS NOT NULL';
+                $conditions[] = 'bt.return_actual_date <= bt.return_plan_date';
+                break;
+            case 'returned_late':
+                $conditions[] = 'bt.return_actual_date IS NOT NULL';
+                $conditions[] = 'bt.return_actual_date > bt.return_plan_date';
+                break;
+            case 'all':
+            default:
+                break;
+        }
+
+        if ($overdueGroup !== '') {
+            $conditions[] = 'bt.return_actual_date IS NULL';
+            if ($overdueGroup === '1-3') {
+                $conditions[] = 'DATEDIFF(:today_og, bt.return_plan_date) BETWEEN 1 AND 3';
+                $params[':today_og'] = $today;
+            } elseif ($overdueGroup === '4-7') {
+                $conditions[] = 'DATEDIFF(:today_og, bt.return_plan_date) BETWEEN 4 AND 7';
+                $params[':today_og'] = $today;
+            } elseif ($overdueGroup === '8-14') {
+                $conditions[] = 'DATEDIFF(:today_og, bt.return_plan_date) BETWEEN 8 AND 14';
+                $params[':today_og'] = $today;
+            } elseif ($overdueGroup === '>14') {
+                $conditions[] = 'DATEDIFF(:today_og, bt.return_plan_date) > 14';
+                $params[':today_og'] = $today;
+            }
+        }
+
+        [$historyConds, $historyParams] = $this->collectHistoryConditions([
+            'book' => $bookFilter,
+            'reader' => $readerFilter,
+            'from_date' => $fromDate,
+            'to_date' => $toDate,
+        ]);
+
+        $allConditions = array_merge($conditions, $historyConds);
+        $allParams = array_merge($params, $historyParams);
+        $whereSql = $allConditions === [] ? '' : (' WHERE ' . implode(' AND ', $allConditions));
+
+        $baseFrom = ' FROM book_transactions bt'
+            . ' INNER JOIN books b ON b.id = bt.book_id'
+            . ' INNER JOIN categories c ON c.id = b.category_id'
+            . ' INNER JOIN users u ON u.id = bt.user_id';
+
+        $countStmt = $this->db->prepare('SELECT COUNT(bt.id)' . $baseFrom . $whereSql);
+        $this->bindFilterParams($countStmt, $allParams);
+        $countStmt->execute();
+        $total = (int) $countStmt->fetchColumn();
+
+        $perPage = (int) $pagination['per_page'];
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min((int) $pagination['page'], $totalPages));
+        $offset = ($page - 1) * $perPage;
+
+        $listSql = 'SELECT'
+            . ' bt.id,'
+            . ' bt.book_id,'
+            . ' b.name AS book_name,'
+            . ' b.isbn AS book_isbn,'
+            . ' c.name AS category_name,'
+            . ' bt.user_id,'
+            . ' u.user_code AS user_code,'
+            . ' u.name AS user_name,'
+            . ' u.type AS user_type,'
+            . ' bt.borrowed_date,'
+            . ' bt.return_plan_date,'
+            . ' bt.return_actual_date,'
+            . ' bt.renew_count,'
+            . ' bt.lend_admin_id,'
+            . ' bt.return_admin_id,'
+            . ' bt.description,'
+            . ' DATEDIFF(:today_select, bt.return_plan_date) AS overdue_days,'
+            . ' CASE WHEN bt.return_actual_date IS NOT NULL THEN DATEDIFF(bt.return_actual_date, bt.return_plan_date) ELSE NULL END AS late_days'
+            . $baseFrom
+            . $whereSql
+            . ' ORDER BY bt.return_plan_date ASC, bt.id ASC'
+            . ' LIMIT :limit OFFSET :offset';
+
+        $listStmt = $this->db->prepare($listSql);
+        $listStmt->bindValue(':today_select', $today, PDO::PARAM_STR);
+        $this->bindFilterParams($listStmt, $allParams);
+        $listStmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+        $listStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $listStmt->execute();
+
+        $rulesCache = [];
+        $items = [];
+        foreach ($listStmt->fetchAll() as $row) {
+            $items[] = $this->enrichTransactionRowWithRenew($row, $today, $rulesCache);
+        }
+
+        $overdueStmt = $this->db->prepare(
+            'SELECT'
+            . ' COALESCE(SUM(CASE WHEN DATEDIFF(:today_1, return_plan_date) BETWEEN 1 AND 3 THEN 1 ELSE 0 END), 0) AS g_1_3,'
+            . ' COALESCE(SUM(CASE WHEN DATEDIFF(:today_2, return_plan_date) BETWEEN 4 AND 7 THEN 1 ELSE 0 END), 0) AS g_4_7,'
+            . ' COALESCE(SUM(CASE WHEN DATEDIFF(:today_3, return_plan_date) BETWEEN 8 AND 14 THEN 1 ELSE 0 END), 0) AS g_8_14,'
+            . ' COALESCE(SUM(CASE WHEN DATEDIFF(:today_4, return_plan_date) > 14 THEN 1 ELSE 0 END), 0) AS g_gt_14,'
+            . ' COUNT(*) AS total_overdue'
+            . ' FROM book_transactions'
+            . ' WHERE return_actual_date IS NULL AND return_plan_date < :today_5'
+        );
+        $overdueStmt->bindValue(':today_1', $today, PDO::PARAM_STR);
+        $overdueStmt->bindValue(':today_2', $today, PDO::PARAM_STR);
+        $overdueStmt->bindValue(':today_3', $today, PDO::PARAM_STR);
+        $overdueStmt->bindValue(':today_4', $today, PDO::PARAM_STR);
+        $overdueStmt->bindValue(':today_5', $today, PDO::PARAM_STR);
+        $overdueStmt->execute();
+        $ogRow = $overdueStmt->fetch() ?: [
+            'g_1_3' => 0,
+            'g_4_7' => 0,
+            'g_8_14' => 0,
+            'g_gt_14' => 0,
+            'total_overdue' => 0,
+        ];
+
+        return [
+            'items' => $items,
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'total_pages' => $totalPages,
+            ],
+            'filters' => [
+                'status' => $status,
+                'overdue_group' => $overdueGroup,
+                'book' => $bookFilter,
+                'reader' => $readerFilter,
+                'from_date' => $fromDate,
+                'to_date' => $toDate,
+            ],
+            'overdue_counts' => [
+                '1-3' => (int) $ogRow['g_1_3'],
+                '4-7' => (int) $ogRow['g_4_7'],
+                '8-14' => (int) $ogRow['g_8_14'],
+                '>14' => (int) $ogRow['g_gt_14'],
+                'total_overdue' => (int) $ogRow['total_overdue'],
+            ],
+        ];
+    }
+
+    /**
+     * Xac nhan tra sach mot cach nguyen tu, chong tra lap (No12).
+     */
+    public function returnLoanAtomic(int $txId, int $adminId, string $today): array
+    {
+        $existsStmt = $this->db->prepare('SELECT id FROM book_transactions WHERE id = :id LIMIT 1');
+        $existsStmt->bindValue(':id', $txId, PDO::PARAM_INT);
+        $existsStmt->execute();
+        if ($existsStmt->fetch() === false) {
+            throw new ApiException(404, 'Không tìm thấy phiếu mượn.');
+        }
+
+        $updateStmt = $this->db->prepare(
+            'UPDATE book_transactions'
+            . ' SET return_actual_date = :today, return_admin_id = :admin_id'
+            . ' WHERE id = :id AND return_actual_date IS NULL'
+        );
+        $updateStmt->bindValue(':today', $today, PDO::PARAM_STR);
+        $updateStmt->bindValue(':admin_id', $adminId, PDO::PARAM_INT);
+        $updateStmt->bindValue(':id', $txId, PDO::PARAM_INT);
+        $updateStmt->execute();
+
+        if ($updateStmt->rowCount() === 0) {
+            throw new ApiException(409, 'Phiếu đã được trả trước đó.');
+        }
+
+        $updated = $this->findTransactionDetailById($txId, $today);
+        if ($updated === null) {
+            throw new ApiException(500, 'Không thể tải lại thông tin phiếu mượn sau khi trả.');
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Gia han phieu muon trong transaction + FOR UPDATE (No12 Admin va No18 Ban doc).
+     */
+    public function renewLoanAtomic(int $txId, ?int $onlyUserId, string $today): array
+    {
+        $this->db->beginTransaction();
+        try {
+            $lockStmt = $this->db->prepare(
+                'SELECT bt.*, u.type AS user_type, u.status AS user_status'
+                . ' FROM book_transactions bt'
+                . ' INNER JOIN users u ON u.id = bt.user_id'
+                . ' WHERE bt.id = :id'
+                . ' FOR UPDATE'
+            );
+            $lockStmt->bindValue(':id', $txId, PDO::PARAM_INT);
+            $lockStmt->execute();
+            $tx = $lockStmt->fetch();
+
+            if ($tx === false) {
+                throw new ApiException(404, 'Không tìm thấy phiếu mượn.');
+            }
+
+            if ($onlyUserId !== null && (int) $tx['user_id'] !== $onlyUserId) {
+                throw new ApiException(403, 'Bạn không có quyền gia hạn phiếu mượn của người khác.');
+            }
+
+            $rule = loan_rule_get_by_user_type($this->db, (int) $tx['user_type']);
+            $check = loan_rule_can_renew($tx, $rule, $today);
+
+            if (!$check['allowed'] || $check['new_return_plan_date'] === null) {
+                throw new ApiException(422, $check['reason']);
+            }
+
+            $updateSql = 'UPDATE book_transactions'
+                . ' SET return_plan_date = :new_date, renew_count = renew_count + 1'
+                . ' WHERE id = :id AND return_actual_date IS NULL AND renew_count < :max_renew';
+            if ($onlyUserId !== null) {
+                $updateSql .= ' AND user_id = :uid';
+            }
+
+            $updateStmt = $this->db->prepare($updateSql);
+            $updateStmt->bindValue(':new_date', $check['new_return_plan_date'], PDO::PARAM_STR);
+            $updateStmt->bindValue(':id', $txId, PDO::PARAM_INT);
+            $updateStmt->bindValue(':max_renew', (int) $rule['max_renew'], PDO::PARAM_INT);
+            if ($onlyUserId !== null) {
+                $updateStmt->bindValue(':uid', $onlyUserId, PDO::PARAM_INT);
+            }
+            $updateStmt->execute();
+
+            if ($updateStmt->rowCount() !== 1) {
+                throw new ApiException(409, 'Không thể gia hạn phiếu mượn do trạng thái phiếu đã thay đổi.');
+            }
+
+            $this->db->commit();
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $exception;
+        }
+
+        $updated = $this->findTransactionDetailById($txId, $today);
+        if ($updated === null) {
+            throw new ApiException(500, 'Không thể tải lại thông tin phiếu mượn sau khi gia hạn.');
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Du lieu trang Sach cua toi cho ban doc (No18).
+     */
+    public function getUserMyBooks(int $userId, int $historyPage, string $today): array
+    {
+        $userStmt = $this->db->prepare('SELECT id, type FROM users WHERE id = :id LIMIT 1');
+        $userStmt->bindValue(':id', $userId, PDO::PARAM_INT);
+        $userStmt->execute();
+        $userRow = $userStmt->fetch();
+
+        if ($userRow === false) {
+            throw new ApiException(404, 'Không tìm thấy bạn đọc.');
+        }
+
+        $rule = loan_rule_get_by_user_type($this->db, (int) $userRow['type']);
+
+        $activeSql = 'SELECT'
+            . ' bt.id,'
+            . ' bt.book_id,'
+            . ' b.name AS book_name,'
+            . ' b.isbn AS book_isbn,'
+            . ' b.author AS book_author,'
+            . ' b.cover AS book_cover,'
+            . ' c.name AS category_name,'
+            . ' bt.user_id,'
+            . ' u.user_code AS user_code,'
+            . ' u.name AS user_name,'
+            . ' u.type AS user_type,'
+            . ' bt.borrowed_date,'
+            . ' bt.return_plan_date,'
+            . ' bt.return_actual_date,'
+            . ' bt.renew_count,'
+            . ' bt.description,'
+            . ' DATEDIFF(:today_1, bt.return_plan_date) AS overdue_days,'
+            . ' DATEDIFF(bt.return_plan_date, :today_2) AS days_until_due,'
+            . ' NULL AS late_days'
+            . ' FROM book_transactions bt'
+            . ' INNER JOIN books b ON b.id = bt.book_id'
+            . ' INNER JOIN categories c ON c.id = b.category_id'
+            . ' INNER JOIN users u ON u.id = bt.user_id'
+            . ' WHERE bt.user_id = :user_id AND bt.return_actual_date IS NULL'
+            . ' ORDER BY bt.return_plan_date ASC, bt.id ASC';
+
+        $activeStmt = $this->db->prepare($activeSql);
+        $activeStmt->bindValue(':today_1', $today, PDO::PARAM_STR);
+        $activeStmt->bindValue(':today_2', $today, PDO::PARAM_STR);
+        $activeStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $activeStmt->execute();
+
+        $activeItems = [];
+        $overdueCount = 0;
+        $dueSoonCount = 0;
+        $rulesCache = [(int) $userRow['type'] => $rule];
+
+        foreach ($activeStmt->fetchAll() as $row) {
+            $rawOverdue = (int) $row['overdue_days'];
+            $daysUntilDue = (int) $row['days_until_due'];
+            if ($rawOverdue > 0) {
+                $overdueCount++;
+            } elseif ($daysUntilDue >= 0 && $daysUntilDue <= 3) {
+                $dueSoonCount++;
+            }
+
+            $item = $this->enrichTransactionRowWithRenew($row, $today, $rulesCache);
+            $item['book_author'] = (string) $row['book_author'];
+            $item['book_cover'] = (string) $row['book_cover'];
+            $item['days_until_due'] = $daysUntilDue;
+            $activeItems[] = $item;
+        }
+
+        $countStmt = $this->db->prepare(
+            'SELECT COUNT(*) FROM book_transactions WHERE user_id = :user_id AND return_actual_date IS NOT NULL'
+        );
+        $countStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $countStmt->execute();
+        $totalReturned = (int) $countStmt->fetchColumn();
+
+        $perPage = 10;
+        $totalPages = max(1, (int) ceil($totalReturned / $perPage));
+        $page = max(1, min($historyPage, $totalPages));
+        $offset = ($page - 1) * $perPage;
+
+        $historySql = 'SELECT'
+            . ' bt.id,'
+            . ' bt.book_id,'
+            . ' b.name AS book_name,'
+            . ' b.isbn AS book_isbn,'
+            . ' b.author AS book_author,'
+            . ' b.cover AS book_cover,'
+            . ' c.name AS category_name,'
+            . ' bt.user_id,'
+            . ' u.user_code AS user_code,'
+            . ' u.name AS user_name,'
+            . ' u.type AS user_type,'
+            . ' bt.borrowed_date,'
+            . ' bt.return_plan_date,'
+            . ' bt.return_actual_date,'
+            . ' bt.renew_count,'
+            . ' bt.description,'
+            . ' 0 AS overdue_days,'
+            . ' DATEDIFF(bt.return_actual_date, bt.return_plan_date) AS late_days'
+            . ' FROM book_transactions bt'
+            . ' INNER JOIN books b ON b.id = bt.book_id'
+            . ' INNER JOIN categories c ON c.id = b.category_id'
+            . ' INNER JOIN users u ON u.id = bt.user_id'
+            . ' WHERE bt.user_id = :user_id AND bt.return_actual_date IS NOT NULL'
+            . ' ORDER BY bt.return_actual_date DESC, bt.id DESC'
+            . ' LIMIT :limit OFFSET :offset';
+
+        $historyStmt = $this->db->prepare($historySql);
+        $historyStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $historyStmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+        $historyStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $historyStmt->execute();
+
+        $historyItems = [];
+        foreach ($historyStmt->fetchAll() as $row) {
+            $item = $this->normalizeDetailRow($row);
+            $item['book_author'] = (string) $row['book_author'];
+            $item['book_cover'] = (string) $row['book_cover'];
+            $item['overdue_days'] = 0;
+            $historyItems[] = $item;
+        }
+
+        return [
+            'kpi' => [
+                'borrowing_count' => count($activeItems),
+                'max_books' => (int) $rule['max_books'],
+                'overdue_count' => $overdueCount,
+                'due_soon_count' => $dueSoonCount,
+                'total_returned' => $totalReturned,
+            ],
+            'rule' => $rule,
+            'active_items' => $activeItems,
+            'history' => [
+                'items' => $historyItems,
+                'pagination' => [
+                    'page' => $page,
+                    'per_page' => $perPage,
+                    'total' => $totalReturned,
+                    'total_pages' => $totalPages,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Tong quan thong ke trang chu Admin (No15).
+     */
+    public function getAdminDashboard(string $today): array
+    {
+        $bookStmt = $this->db->query(
+            'SELECT COUNT(*) AS total_book_titles, COALESCE(SUM(quantity), 0) AS total_book_copies FROM books'
+        );
+        $bookStats = $bookStmt->fetch() ?: [
+            'total_book_titles' => 0,
+            'total_book_copies' => 0,
+        ];
+
+        $loanStmt = $this->db->prepare(
+            'SELECT'
+            . ' COUNT(*) AS currently_borrowed,'
+            . ' COALESCE(SUM(CASE WHEN return_plan_date < :today_1 THEN 1 ELSE 0 END), 0) AS overdue_count,'
+            . ' COALESCE(SUM(CASE WHEN DATEDIFF(return_plan_date, :today_2) BETWEEN 0 AND 3 THEN 1 ELSE 0 END), 0) AS due_in_3_days'
+            . ' FROM book_transactions'
+            . ' WHERE return_actual_date IS NULL'
+        );
+        $loanStmt->bindValue(':today_1', $today, PDO::PARAM_STR);
+        $loanStmt->bindValue(':today_2', $today, PDO::PARAM_STR);
+        $loanStmt->execute();
+        $loanStats = $loanStmt->fetch() ?: [
+            'currently_borrowed' => 0,
+            'overdue_count' => 0,
+            'due_in_3_days' => 0,
+        ];
+
+        $topStmt = $this->db->prepare(
+            'SELECT'
+            . ' bt.id,'
+            . ' bt.book_id,'
+            . ' b.name AS book_name,'
+            . ' b.isbn AS book_isbn,'
+            . ' bt.user_id,'
+            . ' u.user_code,'
+            . ' u.name AS user_name,'
+            . ' u.type AS user_type,'
+            . ' bt.borrowed_date,'
+            . ' bt.return_plan_date,'
+            . ' bt.renew_count,'
+            . ' DATEDIFF(:today_1, bt.return_plan_date) AS overdue_days'
+            . ' FROM book_transactions bt'
+            . ' INNER JOIN books b ON b.id = bt.book_id'
+            . ' INNER JOIN users u ON u.id = bt.user_id'
+            . ' WHERE bt.return_actual_date IS NULL AND bt.return_plan_date < :today_2'
+            . ' ORDER BY bt.return_plan_date ASC, bt.id ASC'
+            . ' LIMIT 5'
+        );
+        $topStmt->bindValue(':today_1', $today, PDO::PARAM_STR);
+        $topStmt->bindValue(':today_2', $today, PDO::PARAM_STR);
+        $topStmt->execute();
+
+        $topOverdue = [];
+        foreach ($topStmt->fetchAll() as $row) {
+            $userCode = $row['user_code'] === null ? null : (string) $row['user_code'];
+            $userName = (string) $row['user_name'];
+            $userType = (int) $row['user_type'];
+
+            $topOverdue[] = [
+                'id' => (int) $row['id'],
+                'book_id' => (int) $row['book_id'],
+                'book_name' => (string) $row['book_name'],
+                'book_isbn' => $row['book_isbn'] === null ? null : (string) $row['book_isbn'],
+                'user_id' => (int) $row['user_id'],
+                'user_code' => $userCode,
+                'user_name' => $userName,
+                'user_display' => $this->formatUserDisplay($userCode, $userName),
+                'user_type' => $userType,
+                'user_type_label' => $this->formatUserTypeLabel($userType),
+                'borrowed_date' => (string) $row['borrowed_date'],
+                'return_plan_date' => (string) $row['return_plan_date'],
+                'renew_count' => (int) $row['renew_count'],
+                'overdue_days' => max(0, (int) $row['overdue_days']),
+            ];
+        }
+
+        return [
+            'kpi' => [
+                'total_book_titles' => (int) $bookStats['total_book_titles'],
+                'total_book_copies' => (int) $bookStats['total_book_copies'],
+                'currently_borrowed' => (int) $loanStats['currently_borrowed'],
+                'overdue_count' => (int) $loanStats['overdue_count'],
+                'due_in_3_days' => (int) $loanStats['due_in_3_days'],
+            ],
+            'top_overdue' => $topOverdue,
+        ];
+    }
+
+    /**
+     * Tai day du chi tiet mot phieu muon theo id.
+     */
+    private function findTransactionDetailById(int $txId, string $today): ?array
+    {
+        $sql = 'SELECT'
+            . ' bt.id,'
+            . ' bt.book_id,'
+            . ' b.name AS book_name,'
+            . ' b.isbn AS book_isbn,'
+            . ' c.name AS category_name,'
+            . ' bt.user_id,'
+            . ' u.user_code AS user_code,'
+            . ' u.name AS user_name,'
+            . ' u.type AS user_type,'
+            . ' bt.borrowed_date,'
+            . ' bt.return_plan_date,'
+            . ' bt.return_actual_date,'
+            . ' bt.renew_count,'
+            . ' bt.lend_admin_id,'
+            . ' bt.return_admin_id,'
+            . ' bt.description,'
+            . ' DATEDIFF(:today_1, bt.return_plan_date) AS overdue_days,'
+            . ' CASE WHEN bt.return_actual_date IS NOT NULL THEN DATEDIFF(bt.return_actual_date, bt.return_plan_date) ELSE NULL END AS late_days'
+            . ' FROM book_transactions bt'
+            . ' INNER JOIN books b ON b.id = bt.book_id'
+            . ' INNER JOIN categories c ON c.id = b.category_id'
+            . ' INNER JOIN users u ON u.id = bt.user_id'
+            . ' WHERE bt.id = :id'
+            . ' LIMIT 1';
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':today_1', $today, PDO::PARAM_STR);
+        $stmt->bindValue(':id', $txId, PDO::PARAM_INT);
+        $stmt->execute();
+        $row = $stmt->fetch();
+
+        if ($row === false) {
+            return null;
+        }
+
+        $rulesCache = [];
+        return $this->enrichTransactionRowWithRenew($row, $today, $rulesCache);
+    }
+
+    /**
+     * Chuan hoa dong phieu muon va bo sung thong tin gia han + so ngay qua han.
+     *
+     * @param array<int, array{user_type: int, max_books: int, loan_days: int, renew_days: int, max_renew: int}> $rulesCache
+     */
+    private function enrichTransactionRowWithRenew(array $row, string $today, array &$rulesCache): array
+    {
+        $item = $this->normalizeDetailRow($row);
+        $userType = (int) $row['user_type'];
+
+        if (!isset($rulesCache[$userType])) {
+            $rulesCache[$userType] = loan_rule_get_by_user_type($this->db, $userType);
+        }
+        $rule = $rulesCache[$userType];
+        $renewCheck = loan_rule_can_renew($row, $rule, $today);
+
+        $item['overdue_days'] = $row['return_actual_date'] === null
+            ? max(0, (int) $row['overdue_days'])
+            : 0;
+        $item['can_renew'] = $renewCheck['allowed'];
+        $item['renew_block_reason'] = $renewCheck['reason'];
+        $item['max_renew'] = (int) $rule['max_renew'];
+
+        if (array_key_exists('lend_admin_id', $row)) {
+            $item['lend_admin_id'] = (int) $row['lend_admin_id'];
+        }
+        if (array_key_exists('return_admin_id', $row)) {
+            $item['return_admin_id'] = $row['return_admin_id'] === null ? null : (int) $row['return_admin_id'];
+        }
+
+        return $item;
+    }
+
+    /**
+     * @param ?array{user_type: int, max_books: int, loan_days: int, renew_days: int, max_renew: int} $rule
+     * @param array<string, string> $errors
+     */
+    private function resolveAndValidateReturnPlanDate(
+        ?string $returnPlanDate,
+        string $today,
+        ?array $rule,
+        array &$errors
+    ): ?string {
+        if ($returnPlanDate === null || trim($returnPlanDate) === '') {
+            if ($rule === null) {
+                return null;
+            }
+            return loan_rule_default_due_date($today, (int) $rule['loan_days']);
+        }
+
+        $trimmed = trim($returnPlanDate);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmed) !== 1) {
+            $errors['return_plan_date'] = 'Ngày hẹn trả không đúng định dạng YYYY-MM-DD.';
+            return null;
+        }
+
+        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $trimmed);
+        if ($dt === false || $dt->format('Y-m-d') !== $trimmed) {
+            $errors['return_plan_date'] = 'Ngày hẹn trả không phải ngày hợp lệ.';
+            return null;
+        }
+
+        if ($trimmed < $today) {
+            $errors['return_plan_date'] = 'Ngày hẹn trả phải lớn hơn hoặc bằng ngày mượn (' . $today . ').';
+            return null;
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * @param array<string, string> $errors
+     */
+    private function validateLoanDescription(string $description, array &$errors): string
+    {
+        if (!mb_check_encoding($description, 'UTF-8')) {
+            $errors['description'] = 'Ghi chú phải là chuỗi UTF-8 hợp lệ.';
+            return '';
+        }
+
+        $desc = trim($description);
+        if (mb_strlen($desc, 'UTF-8') > 500) {
+            $errors['description'] = 'Ghi chú tối đa 500 ký tự.';
+            return '';
+        }
+
+        return $desc;
     }
 }

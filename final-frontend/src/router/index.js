@@ -11,10 +11,18 @@ import CategoryEditView from '../views/admin/CategoryEditView.vue';
 import UserListView from '../views/admin/UserListView.vue';
 import UserCreateView from '../views/admin/UserCreateView.vue';
 import UserEditView from '../views/admin/UserEditView.vue';
+import BookListView from '../views/admin/BookListView.vue';
+import BookCreateView from '../views/admin/BookCreateView.vue';
+import BookEditView from '../views/admin/BookEditView.vue';
+import LoanCreateView from '../views/admin/LoanCreateView.vue';
+import LedgerView from '../views/admin/LedgerView.vue';
 import HistoryView from '../views/admin/HistoryView.vue';
 import HistoryDetailView from '../views/admin/HistoryDetailView.vue';
 import UserHomeView from '../views/user/UserHomeView.vue';
 import ProfileView from '../views/user/ProfileView.vue';
+import OpacListView from '../views/user/OpacListView.vue';
+import OpacDetailView from '../views/user/OpacDetailView.vue';
+import MyBooksView from '../views/user/MyBooksView.vue';
 
 const routes = [
   {
@@ -50,6 +58,18 @@ const routes = [
     meta: { title: 'Kích hoạt tài khoản' },
   },
   {
+    path: '/books',
+    name: 'opac-books',
+    component: OpacListView,
+    meta: { title: 'Tra cứu sách (OPAC)' },
+  },
+  {
+    path: '/books/:id',
+    name: 'opac-book-detail',
+    component: OpacDetailView,
+    meta: { title: 'Chi tiết sách' },
+  },
+  {
     path: '/admin',
     name: 'admin-home',
     component: AdminHomeView,
@@ -66,6 +86,12 @@ const routes = [
     name: 'user-profile',
     component: ProfileView,
     meta: { requiresUser: true, title: 'Hồ sơ tài khoản' },
+  },
+  {
+    path: '/user/my-books',
+    name: 'user-my-books',
+    component: MyBooksView,
+    meta: { requiresUser: true, title: 'Sách của tôi' },
   },
   {
     path: '/admin/categories',
@@ -102,6 +128,36 @@ const routes = [
     name: 'admin-users-edit',
     component: UserEditView,
     meta: { requiresAdmin: true, title: 'Người dùng — Sửa' },
+  },
+  {
+    path: '/admin/books',
+    name: 'admin-books',
+    component: BookListView,
+    meta: { requiresAdmin: true, title: 'Sách — Tìm kiếm' },
+  },
+  {
+    path: '/admin/books/create',
+    name: 'admin-books-create',
+    component: BookCreateView,
+    meta: { requiresAdmin: true, title: 'Sách — Đăng ký' },
+  },
+  {
+    path: '/admin/books/:id/edit',
+    name: 'admin-books-edit',
+    component: BookEditView,
+    meta: { requiresAdmin: true, title: 'Sách — Sửa' },
+  },
+  {
+    path: '/admin/loans/create',
+    name: 'admin-loans-create',
+    component: LoanCreateView,
+    meta: { requiresAdmin: true, title: 'Lập phiếu mượn' },
+  },
+  {
+    path: '/admin/ledger',
+    name: 'admin-ledger',
+    component: LedgerView,
+    meta: { requiresAdmin: true, title: 'Sổ mượn trả' },
   },
   {
     path: '/admin/history',

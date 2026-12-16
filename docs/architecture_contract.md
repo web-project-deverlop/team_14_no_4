@@ -54,6 +54,8 @@ Tất cả endpoint gọi `json_response(bool $success, string $message, mixed $
    - Backend chạy tại `http://127.0.0.1:8000`; Frontend Vite cố định tại `http://localhost:5173` (`strictPort: true`).
    - `api_init()` cho phép origin `http://localhost:5173` và `http://127.0.0.1:5173`, bật `Access-Control-Allow-Credentials: true` và header `Content-Type, X-CSRF-Token`.
    - Frontend `fetch` trong `src/services/api.js` **luôn** gửi `credentials: 'include'`.
+   - Trong môi trường phát triển, Vite cấu hình same-origin proxy chuyển tiếp `/app` và `/web` sang `http://127.0.0.1:8000` để tránh vấn đề cookie cross-site.
+   - `src/services/api.js` sử dụng `API_BASE = '/app/controller'` để mọi request API đi qua proxy cùng origin.
 2. **Xác thực gộp (`No1`):**
    - Tìm `users WHERE email = :login` **trước**. Nếu tồn tại nhưng sai mật khẩu → trả `"Tài khoản hoặc mật khẩu không đúng."` và **dừng ngay (không fallback sang `admins`)**.
    - Nếu đúng mật khẩu `users`: kiểm `status` (`0` = chưa kích hoạt, `2` = bị khóa, `1` = hợp lệ → `session_regenerate_id(true)`, cập nhật `last_login = NOW()`, lưu `$_SESSION['user']`, xóa `$_SESSION['admin']`).

@@ -9,20 +9,20 @@
         <div class="menu-group">
           <h4>Sách</h4>
           <div class="menu-links">
-            <div class="menu-disabled" aria-disabled="true">
+            <router-link to="/books">
               <span>Tra cứu sách</span>
-              <span class="milestone-badge future">Mốc T5</span>
-            </div>
+              <span class="milestone-badge t2">T5</span>
+            </router-link>
           </div>
         </div>
 
         <div class="menu-group">
           <h4>Mượn sách</h4>
           <div class="menu-links">
-            <div class="menu-disabled" aria-disabled="true">
+            <router-link to="/user/my-books">
               <span>Sách của tôi</span>
-              <span class="milestone-badge future">Mốc T5</span>
-            </div>
+              <span class="milestone-badge t2">T5</span>
+            </router-link>
           </div>
         </div>
 

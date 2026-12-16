@@ -65,6 +65,8 @@
           <router-link to="/forgot-password">Quên mật khẩu</router-link>
           <span class="auth-sep" aria-hidden="true">|</span>
           <router-link to="/register">Đăng ký tài khoản</router-link>
+          <span class="auth-sep" aria-hidden="true">|</span>
+          <router-link to="/books">Tra cứu sách (OPAC)</router-link>
         </div>
       </section>
     </main>
