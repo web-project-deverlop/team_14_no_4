@@ -129,6 +129,22 @@ class CategoryModel
         return $created;
     }
 
+    public function update(int $id, string $code, string $name, int $sortOrder): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE categories'
+            . ' SET code = :code, name = :name, sort_order = :sort_order, updated = NOW()'
+            . ' WHERE id = :id'
+        );
+        $stmt->bindValue(':code', $code, PDO::PARAM_STR);
+        $stmt->bindValue(':name', $name, PDO::PARAM_STR);
+        $stmt->bindValue(':sort_order', $sortOrder, PDO::PARAM_INT);
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $this->findById($id);
+    }
+
     public function delete(int $id): bool
     {
         $stmt = $this->pdo->prepare('DELETE FROM categories WHERE id = :id');

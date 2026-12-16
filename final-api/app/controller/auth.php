@@ -5,6 +5,7 @@ require_once __DIR__ . '/../common/api.php';
 require_once __DIR__ . '/../common/db.php';
 require_once __DIR__ . '/../common/auth.php';
 require_once __DIR__ . '/../model/auth.php';
+require_once __DIR__ . '/../model/user.php';
 
 class AuthController
 {
@@ -117,6 +118,54 @@ class AuthController
         auth_rotate_csrf_token();
         json_response(true, 'Đăng xuất thành công.', auth_current_session(), 200);
     }
+
+    public function forgotPassword(array $input): void
+    {
+        auth_verify_csrf();
+
+        $rawEmail = $input['email'] ?? null;
+        $email = is_string($rawEmail) ? trim($rawEmail) : '';
+        if (!is_string($rawEmail) || $email === '') {
+            throw new ApiException(422, 'Dữ liệu đầu vào không hợp lệ.', [
+                'email' => 'Hãy nhập email.',
+            ]);
+        }
+        if (
+            !mb_check_encoding($email, 'UTF-8')
+            || mb_strlen($email, 'UTF-8') > 100
+            || filter_var($email, FILTER_VALIDATE_EMAIL) === false
+        ) {
+            throw new ApiException(422, 'Dữ liệu đầu vào không hợp lệ.', [
+                'email' => 'Email không đúng định dạng.',
+            ]);
+        }
+
+        $now = time();
+        $hits = isset($_SESSION['forgot_pw_hits']) && is_array($_SESSION['forgot_pw_hits'])
+            ? $_SESSION['forgot_pw_hits']
+            : [];
+        $hits = array_values(array_filter(
+            $hits,
+            static fn (mixed $timestamp): bool => is_int($timestamp) && ($now - $timestamp) < 600
+        ));
+
+        if (count($hits) >= 5) {
+            $_SESSION['forgot_pw_hits'] = $hits;
+            throw new ApiException(429, 'Vui lòng thử lại sau.');
+        }
+
+        $hits[] = $now;
+        $_SESSION['forgot_pw_hits'] = $hits;
+
+        (new UserModel(db()))->setResetRequestedByEmail($email);
+
+        json_response(
+            true,
+            'Đã ghi nhận yêu cầu. Nếu email đã đăng ký, mật khẩu mới sẽ được gửi tới email sau khi quản trị viên xác nhận.',
+            null,
+            200
+        );
+    }
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
@@ -139,6 +188,9 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
     }
     if ($action === 'logout') {
         $controller->logout();
+    }
+    if ($action === 'forgot_password') {
+        $controller->forgotPassword(read_json_body());
     }
     throw new ApiException(404, 'Không tìm thấy hành động yêu cầu.');
 }

@@ -1,12 +1,20 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { authStore } from '../stores/auth';
 import LoginView from '../views/auth/LoginView.vue';
+import ForgotPasswordView from '../views/auth/ForgotPasswordView.vue';
+import RegisterView from '../views/auth/RegisterView.vue';
+import ActivateView from '../views/auth/ActivateView.vue';
 import AdminHomeView from '../views/admin/AdminHomeView.vue';
 import CategoryListView from '../views/admin/CategoryListView.vue';
 import CategoryCreateView from '../views/admin/CategoryCreateView.vue';
+import CategoryEditView from '../views/admin/CategoryEditView.vue';
+import UserListView from '../views/admin/UserListView.vue';
+import UserCreateView from '../views/admin/UserCreateView.vue';
+import UserEditView from '../views/admin/UserEditView.vue';
 import HistoryView from '../views/admin/HistoryView.vue';
 import HistoryDetailView from '../views/admin/HistoryDetailView.vue';
 import UserHomeView from '../views/user/UserHomeView.vue';
+import ProfileView from '../views/user/ProfileView.vue';
 
 const routes = [
   {
@@ -24,6 +32,24 @@ const routes = [
     meta: { guestOnly: true, title: 'Đăng nhập' },
   },
   {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: ForgotPasswordView,
+    meta: { guestOnly: true, title: 'Quên mật khẩu' },
+  },
+  {
+    path: '/register',
+    name: 'register',
+    component: RegisterView,
+    meta: { userRedirectProfile: true, title: 'Đăng ký tài khoản' },
+  },
+  {
+    path: '/activate',
+    name: 'activate',
+    component: ActivateView,
+    meta: { title: 'Kích hoạt tài khoản' },
+  },
+  {
     path: '/admin',
     name: 'admin-home',
     component: AdminHomeView,
@@ -36,6 +62,12 @@ const routes = [
     meta: { requiresUser: true, title: 'Trang chủ Bạn đọc' },
   },
   {
+    path: '/user/profile',
+    name: 'user-profile',
+    component: ProfileView,
+    meta: { requiresUser: true, title: 'Hồ sơ tài khoản' },
+  },
+  {
     path: '/admin/categories',
     name: 'admin-categories',
     component: CategoryListView,
@@ -46,6 +78,30 @@ const routes = [
     name: 'admin-categories-create',
     component: CategoryCreateView,
     meta: { requiresAdmin: true, title: 'Thể loại — Đăng ký' },
+  },
+  {
+    path: '/admin/categories/:id/edit',
+    name: 'admin-categories-edit',
+    component: CategoryEditView,
+    meta: { requiresAdmin: true, title: 'Thể loại — Sửa' },
+  },
+  {
+    path: '/admin/users',
+    name: 'admin-users',
+    component: UserListView,
+    meta: { requiresAdmin: true, title: 'Người dùng — Tìm kiếm' },
+  },
+  {
+    path: '/admin/users/create',
+    name: 'admin-users-create',
+    component: UserCreateView,
+    meta: { requiresAdmin: true, title: 'Người dùng — Đăng ký' },
+  },
+  {
+    path: '/admin/users/:id/edit',
+    name: 'admin-users-edit',
+    component: UserEditView,
+    meta: { requiresAdmin: true, title: 'Người dùng — Sửa' },
   },
   {
     path: '/admin/history',
@@ -90,6 +146,10 @@ router.beforeEach(async (to) => {
 
   if (to.meta.guestOnly && authStore.authenticated) {
     return authStore.role === 'admin' ? '/admin' : '/user';
+  }
+
+  if (to.meta.userRedirectProfile && authStore.authenticated && authStore.role === 'user') {
+    return '/user/profile';
   }
 
   if (to.meta.requiresAdmin) {

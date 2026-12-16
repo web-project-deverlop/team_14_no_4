@@ -137,3 +137,11 @@ export async function apiUpload(endpoint, formData, csrfToken = '', query = null
 
   return parseResponse(res);
 }
+
+export function buildAssetUrl(filename, folder = 'cover') {
+  if (!filename) return '';
+  if (/^(https?:\/\/|data:|blob:)/i.test(String(filename))) return String(filename);
+  const clean = String(filename).trim();
+  if (clean.startsWith('/')) return `${API_ORIGIN}${clean}`;
+  return `${API_ORIGIN}/web/${folder}/${clean.replace(/^\/+/, '')}`;
+}

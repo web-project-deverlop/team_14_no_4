@@ -43,7 +43,15 @@
         <div class="dd-t">
           Đăng nhập lúc: {{ authStore.account.login_at || '—' }}
         </div>
-        <!-- My Profile (No16) deferred until milestone T5 -->
+        <router-link
+          v-if="authStore.role === 'user'"
+          to="/user/profile"
+          class="dd-item"
+          role="menuitem"
+          @click="closeMenu"
+        >
+          My Profile
+        </router-link>
         <button
           type="button"
           class="dd-item"
