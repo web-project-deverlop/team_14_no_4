@@ -68,8 +68,8 @@ Theo dõi đầy đủ **32 mục Bắt buộc (BB)**, **3 mục Nâng cao (NC)*
 | Trạng thái | Mã | Vai trò gốc | Phụ trách | Nội dung kiểm tra |
 |---:|---|---|---|---|
 | [ ] | `NC1` | A | TV1 (Việt) | Batch CLI `final-api/batch/delete_inactive_users.php` xóa user `status = 0` quá 24h + ghi log |
-| [ ] | `NC2` | C | TV2 (Quang Anh) | Nâng cấp chi tiết `No13` sang Popup `#pop-ls` ngay trên màn hình Lịch sử mượn |
-| [ ] | `NC3` | B | TV2 (Quang Anh) | Nâng cấp chi tiết `No17` sang Popup `#pop-sach` + `ImageLightbox.vue` xem ảnh bìa cỡ lớn |
+| [x] | `NC2` | C | TV2 (Quang Anh) | Nâng cấp chi tiết `No13` sang Popup `#pop-ls` ngay trên màn hình Lịch sử mượn |
+| [x] | `NC3` | B | TV2 (Quang Anh) | Nâng cấp chi tiết `No17` sang Popup `#pop-sach` + `ImageLightbox.vue` xem ảnh bìa cỡ lớn |
 
 ---
 

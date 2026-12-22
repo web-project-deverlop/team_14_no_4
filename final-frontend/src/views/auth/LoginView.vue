@@ -11,6 +11,11 @@
       <section class="blk">
         <h3>ĐĂNG NHẬP</h3>
 
+        <div v-if="denied" class="alert alert-error" role="alert">
+          Bạn không có quyền truy cập màn hình này. Hãy đăng nhập bằng tài khoản phù hợp hoặc
+          <router-link to="/">về trang chủ của bạn</router-link>.
+        </div>
+
         <div v-if="generalError" class="alert alert-error" role="alert">
           {{ generalError }}
         </div>
@@ -72,11 +77,14 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, reactive, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { authStore } from '../../stores/auth';
 
+const route = useRoute();
 const router = useRouter();
+
+const denied = computed(() => route.query.denied === '1' && authStore.authenticated);
 
 const login = ref('');
 const password = ref('');

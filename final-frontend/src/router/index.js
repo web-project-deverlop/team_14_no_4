@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { authStore } from '../stores/auth';
+import { DENIED_ROUTE } from './denied';
 import LoginView from '../views/auth/LoginView.vue';
 import ForgotPasswordView from '../views/auth/ForgotPasswordView.vue';
 import RegisterView from '../views/auth/RegisterView.vue';
@@ -200,6 +201,12 @@ router.beforeEach(async (to) => {
     return authStore.role === 'admin' ? '/admin' : '/user';
   }
 
+  // Sai quyền: vẫn hiện màn hình đăng nhập dù đang đăng nhập, để đổi sang tài khoản phù hợp.
+  if (to.path === '/login' && to.query.denied === '1') {
+    await authStore.fetchMe(true); // phiên có thể đã đổi ở thẻ trình duyệt khác
+    return true;
+  }
+
   if (to.meta.guestOnly && authStore.authenticated) {
     return authStore.role === 'admin' ? '/admin' : '/user';
   }
@@ -210,12 +217,12 @@ router.beforeEach(async (to) => {
 
   if (to.meta.requiresAdmin) {
     if (!authStore.authenticated) return '/login';
-    if (authStore.role !== 'admin') return '/user';
+    if (authStore.role !== 'admin') return DENIED_ROUTE;
   }
 
   if (to.meta.requiresUser) {
     if (!authStore.authenticated) return '/login';
-    if (authStore.role !== 'user') return '/admin';
+    if (authStore.role !== 'user') return DENIED_ROUTE;
   }
 
   return true;

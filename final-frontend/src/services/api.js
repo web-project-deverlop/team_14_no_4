@@ -110,7 +110,25 @@ export async function apiRequest(
   return parseResponse(res);
 }
 
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const IMAGE_SIZE_MESSAGES = {
+  avatar: 'Avatar không vượt quá 2MB.',
+  cover: 'Ảnh bìa phải là jpg, jpeg, png và không quá 2MB.',
+};
+
+// Báo ngay thay vì tải cả tệp quá nặng lên rồi mới bị từ chối. API vẫn tự kiểm tra lại.
+function assertImageSize(formData, target) {
+  const message = IMAGE_SIZE_MESSAGES[target];
+  for (const value of message ? formData.values() : []) {
+    if (value instanceof File && value.size > MAX_IMAGE_BYTES) {
+      throw new ApiClientError(message, 422, { [target]: message });
+    }
+  }
+}
+
 export async function apiUpload(endpoint, formData, csrfToken = '', query = null) {
+  assertImageSize(formData, query?.target);
+
   const headers = {
     Accept: 'application/json',
   };

@@ -108,6 +108,7 @@
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
+import { DENIED_ROUTE } from '../../router/denied';
 import { apiRequest } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
@@ -170,7 +171,7 @@ async function fetchDashboard() {
       return;
     }
     if (code === 403) {
-      await router.push('/user');
+      await router.push(DENIED_ROUTE);
       return;
     }
     errorMessage.value = err?.message || 'Không thể tải dữ liệu tổng quan hệ thống.';

@@ -6,6 +6,10 @@ require_once __DIR__ . '/../common/auth.php';
 require_once __DIR__ . '/../common/upload.php';
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+    // PHP may already have printed a warning about an oversized body, which would break the JSON.
+    if (ob_get_level() > 0) {
+        ob_clean();
+    }
     api_init();
     auth_start_session();
     require_method(['POST']);

@@ -196,6 +196,7 @@
                 <div v-if="item.book_isbn" class="cell-sub">
                   ISBN {{ item.book_isbn }}
                 </div>
+                <LoanNote v-if="item.description" :text="item.description" />
               </td>
               <td>{{ item.user_display }}</td>
               <td class="nw">{{ item.borrowed_date }}</td>
@@ -262,7 +263,9 @@ import { onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
+import LoanNote from '../../components/LoanNote.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
+import { DENIED_ROUTE } from '../../router/denied';
 import { apiRequest } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
@@ -406,7 +409,7 @@ async function handleAuthError(err) {
     return true;
   }
   if (status === 403) {
-    await router.push('/user');
+    await router.push(DENIED_ROUTE);
     return true;
   }
   return false;
@@ -701,6 +704,9 @@ function openReturnDialog(item) {
   confirmDialog.message = `Xác nhận bạn đọc ${item.user_name} trả sách ${item.book_name}?`;
   if (item.overdue_days > 0) {
     confirmDialog.message += `\nTrả muộn ${item.overdue_days} ngày`;
+  }
+  if (item.description) {
+    confirmDialog.message += `\nTình trạng lúc mượn: ${item.description}`;
   }
   confirmDialog.confirmText = 'Trả';
   confirmDialog.open = true;

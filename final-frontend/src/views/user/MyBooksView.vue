@@ -202,6 +202,7 @@ import { useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
+import { DENIED_ROUTE } from '../../router/denied';
 import { apiRequest, buildAssetUrl } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
@@ -282,7 +283,7 @@ async function handleAuthError(err) {
     return true;
   }
   if (code === 403) {
-    await router.push(authStore.role === 'admin' ? '/admin' : '/login');
+    await router.push(DENIED_ROUTE);
     return true;
   }
   return false;

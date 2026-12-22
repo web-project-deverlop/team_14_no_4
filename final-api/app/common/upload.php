@@ -156,6 +156,10 @@ function upload_validate_and_store(array $file, string $target, bool $dryRun = f
         $allowedImageTypes = [IMAGETYPE_JPEG, IMAGETYPE_PNG];
     }
 
+    // PHP drops the whole body, so no file arrives, when a request exceeds post_max_size.
+    if ($file === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $maxBytes) {
+        throw new ApiException(422, $sizeMsg, [$field => $sizeMsg]);
+    }
     if ($file === [] || !isset($file['error']) || !is_int($file['error'])) {
         throw new ApiException(422, $missingMsg, [$field => $missingMsg]);
     }

@@ -49,6 +49,7 @@
                   v-if="picker.open"
                   :id="`${picker.inputId}-list`"
                   class="picker-list"
+                  :class="{ 'has-more': picker.hasMore && !picker.loading }"
                   role="listbox"
                   :aria-label="picker.label"
                   @mousedown.prevent
@@ -70,6 +71,9 @@
                       @click="selectItem(picker, item)"
                     >
                       {{ picker.optionLabel(item) }}
+                    </li>
+                    <li v-if="picker.hasMore" class="picker-note picker-more">
+                      {{ picker.moreText }}
                     </li>
                   </template>
                 </ul>
@@ -219,6 +223,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import StepHeader from '../../components/StepHeader.vue';
+import { DENIED_ROUTE } from '../../router/denied';
 import { apiRequest } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
@@ -240,11 +245,14 @@ const fieldErrors = reactive({
   description: '',
 });
 
+const PICKER_LIMIT = 15;
+
 function createPicker(config) {
   return reactive({
     ...config,
     text: '',
     items: [],
+    hasMore: false,
     selected: null,
     open: false,
     activeIndex: -1,
@@ -263,6 +271,7 @@ const readerPicker = createPicker({
   label: 'Bạn đọc',
   placeholder: '-- Chọn -- (tìm theo mã, tên hoặc email)',
   emptyText: 'Không tìm thấy bạn đọc đang hoạt động.',
+  moreText: `Chỉ hiện ${PICKER_LIMIT} kết quả đầu, gõ mã, tên hoặc email để tìm thêm.`,
   optionLabel: (reader) => `${reader.display_name} (${reader.type_label})`,
   infoText: (reader) => {
     const overdue =
@@ -281,6 +290,7 @@ const bookPicker = createPicker({
   label: 'Sách',
   placeholder: '-- Chọn -- (tìm theo tên, ISBN hoặc tác giả)',
   emptyText: 'Không tìm thấy sách còn để mượn.',
+  moreText: `Chỉ hiện ${PICKER_LIMIT} kết quả đầu, gõ tên, ISBN hoặc tác giả để tìm thêm.`,
   optionLabel: (book) =>
     `${book.name} – ${book.author} (còn ${book.available_count})`,
   infoText: (book) =>
@@ -362,7 +372,7 @@ async function handleAuthError(err) {
     return true;
   }
   if (status === 403) {
-    await router.push('/user');
+    await router.push(DENIED_ROUTE);
     return true;
   }
   return false;
@@ -409,16 +419,23 @@ async function searchPicker(picker, keyword = '') {
   picker.error = '';
 
   try {
-    const items = await requestPickerItems(picker, keyword.trim(), 15);
+    // Xin dư 1 mục để biết còn kết quả chưa hiện hay không.
+    const found = await requestPickerItems(
+      picker,
+      keyword.trim(),
+      PICKER_LIMIT + 1
+    );
     if (isUnmounted || requestId !== picker.requestId) return;
-    picker.items = items;
-    picker.activeIndex = items.findIndex(
+    picker.items = found.slice(0, PICKER_LIMIT);
+    picker.hasMore = found.length > PICKER_LIMIT;
+    picker.activeIndex = picker.items.findIndex(
       (item) => item.id === picker.selected?.id
     );
   } catch (err) {
     if (isUnmounted || requestId !== picker.requestId) return;
     if (await handleAuthError(err)) return;
     picker.items = [];
+    picker.hasMore = false;
     picker.error = err?.message || 'Không thể tải danh sách.';
   } finally {
     if (!isUnmounted && requestId === picker.requestId) {
@@ -691,6 +708,12 @@ onBeforeUnmount(() => {
   box-shadow: 0 4px 14px rgba(23, 50, 77, 0.18);
 }
 
+/* Chừa chỗ cho ghi chú dính đáy (tối đa 2 dòng) khi cuộn bằng phím mũi tên. */
+.picker-list.has-more {
+  padding-bottom: 0;
+  scroll-padding-bottom: 56px;
+}
+
 .picker-option,
 .picker-note {
   padding: 6px 10px;
@@ -711,6 +734,13 @@ onBeforeUnmount(() => {
 
 .picker-note {
   color: var(--muted);
+}
+
+.picker-more {
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+  border-top: 1px solid var(--line);
 }
 
 .picker-info {

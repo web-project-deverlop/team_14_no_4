@@ -828,6 +828,9 @@ table.lst td.num {
 }
 
 .dlg-body {
+  overflow-wrap: anywhere;
+  max-height: 50vh;
+  overflow-y: auto;
   font-size: 14px;
   color: var(--ink);
   margin: 0 0 18px;

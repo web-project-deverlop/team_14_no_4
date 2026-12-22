@@ -132,8 +132,10 @@
                 <span v-else class="cover-placeholder" aria-hidden="true">Bìa</span>
               </td>
               <td>
-                <router-link :to="bookDetailLocation(item.id)" class="book-link">
-                  {{ item.name }}
+                <router-link v-slot="{ href }" :to="bookDetailLocation(item.id)" custom>
+                  <a :href="href" class="book-link" @click.exact.prevent="detailId = item.id">
+                    {{ item.name }}
+                  </a>
                 </router-link>
               </td>
               <td>{{ item.author }}</td>
@@ -169,12 +171,18 @@
     :alt="lightbox.alt"
     @close="closeLightbox"
   />
+
+  <DetailDialog :open="detailId !== null" title="CHI TIẾT SÁCH" @close="detailId = null">
+    <BookDetail :book-id="detailId" />
+  </DetailDialog>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
+import BookDetail from '../../components/BookDetail.vue';
+import DetailDialog from '../../components/DetailDialog.vue';
 import ImageLightbox from '../../components/ImageLightbox.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
 import { apiRequest, buildAssetUrl } from '../../services/api';
@@ -203,6 +211,7 @@ const categories = ref([]);
 const items = ref([]);
 const brokenCovers = reactive({});
 const loading = ref(false);
+const detailId = ref(null); // sách đang mở popup chi tiết
 const errorMessage = ref('');
 
 const pagination = reactive({

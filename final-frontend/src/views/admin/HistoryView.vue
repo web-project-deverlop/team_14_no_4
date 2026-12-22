@@ -151,11 +151,10 @@
               <td class="num">{{ item.late_return_count }}</td>
               <td class="nw">{{ item.last_borrowed_date }}</td>
               <td class="act">
-                <router-link
-                  :to="buildBookDetailRoute(item.book_id)"
-                  class="btn"
-                >
-                  Chi tiết
+                <router-link v-slot="{ href }" :to="buildBookDetailRoute(item.book_id)" custom>
+                  <a :href="href" class="btn" @click.exact.prevent="openDetail('book', item.book_id)">
+                    Chi tiết
+                  </a>
                 </router-link>
               </td>
             </tr>
@@ -193,11 +192,10 @@
               <td class="num">{{ item.late_return_count }}</td>
               <td class="nw">{{ item.last_borrowed_date }}</td>
               <td class="act">
-                <router-link
-                  :to="buildUserDetailRoute(item.user_id)"
-                  class="btn"
-                >
-                  Chi tiết
+                <router-link v-slot="{ href }" :to="buildUserDetailRoute(item.user_id)" custom>
+                  <a :href="href" class="btn" @click.exact.prevent="openDetail('user', item.user_id)">
+                    Chi tiết
+                  </a>
                 </router-link>
               </td>
             </tr>
@@ -215,13 +213,20 @@
       />
     </section>
   </main>
+
+  <DetailDialog :open="detail !== null" title="CHI TIẾT LỊCH SỬ MƯỢN" @close="detail = null">
+    <HistoryDetail v-bind="detail" />
+  </DetailDialog>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
+import DetailDialog from '../../components/DetailDialog.vue';
+import HistoryDetail from '../../components/HistoryDetail.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
+import { DENIED_ROUTE } from '../../router/denied';
 import { apiRequest } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
@@ -520,7 +525,7 @@ async function fetchSummary({ useDefaultServerRange = false } = {}) {
       return;
     }
     if (err?.code === 403) {
-      await router.push('/user');
+      await router.push(DENIED_ROUTE);
       return;
     }
 
@@ -599,6 +604,20 @@ function handlePageChange({ page, perPage }) {
   pagination.page = page;
   pagination.per_page = perPage;
   fetchSummary();
+}
+
+const detail = ref(null); // sách hoặc bạn đọc đang mở popup chi tiết
+
+function openDetail(targetType, id) {
+  const other = targetType === 'book' ? 'reader' : 'book';
+  const filters = {
+    from_date: appliedFilters.from_date,
+    to_date: appliedFilters.to_date,
+  };
+  if (appliedFilters[other]) {
+    filters[other] = appliedFilters[other];
+  }
+  detail.value = { targetType, targetId: String(id), filters };
 }
 
 function buildBackContextQuery() {
