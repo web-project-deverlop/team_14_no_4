@@ -96,6 +96,10 @@
         </button>
       </div>
 
+      <div v-if="$route.query.mode === 'edit'" class="alert alert-info" role="status">
+        Tìm sách cần sửa rồi bấm nút Sửa ở dòng đó.
+      </div>
+
       <div class="cnt-row">
         <p class="count">Số sách tìm thấy: {{ pagination.total }}</p>
         <span class="list-links">

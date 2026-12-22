@@ -101,6 +101,10 @@
         </button>
       </div>
 
+      <div v-if="$route.query.mode === 'edit'" class="alert alert-info" role="status">
+        Tìm người dùng cần sửa rồi bấm nút Sửa ở dòng đó.
+      </div>
+
       <div class="cnt-row">
         <p class="count">Số người dùng tìm thấy: {{ pagination.total }}</p>
         <span class="list-links">

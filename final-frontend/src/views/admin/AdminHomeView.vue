@@ -10,18 +10,21 @@
           <h4>Thể loại</h4>
           <router-link to="/admin/categories">Tìm kiếm</router-link>
           <router-link to="/admin/categories/create">Thêm mới</router-link>
+          <router-link to="/admin/categories?mode=edit">Sửa</router-link>
         </div>
 
         <div>
           <h4>Sách</h4>
           <router-link to="/admin/books">Tìm kiếm</router-link>
           <router-link to="/admin/books/create">Thêm mới</router-link>
+          <router-link to="/admin/books?mode=edit">Sửa</router-link>
         </div>
 
         <div>
           <h4>Người dùng</h4>
           <router-link to="/admin/users">Tìm kiếm</router-link>
           <router-link to="/admin/users/create">Thêm mới</router-link>
+          <router-link to="/admin/users?mode=edit">Sửa</router-link>
         </div>
 
         <div>

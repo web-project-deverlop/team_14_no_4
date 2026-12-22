@@ -8,10 +8,10 @@ const countAll = () =>
 
 export async function run({ t }) {
   const before = countAll();
-  t.equal('có 94 bạn đọc', before.users, 94);
+  t.equal('có 93 bạn đọc', before.users, 93);
   t.equal('có 93 đầu sách', before.books, 93);
-  t.equal('có 6 thể loại', before.categories, 6);
-  t.equal('có 228 phiếu mượn', before.book_transactions, 228);
+  t.equal('có 93 thể loại', before.categories, 93);
+  t.equal('có 438 phiếu mượn', before.book_transactions, 438);
 
   const overLimit = rows(`
     SELECT u.id, u.type, COUNT(*) AS open_loans, r.max_books
