@@ -138,6 +138,21 @@ async function checkRejected({ t, admin, storedFiles }) {
   t.equal('các tệp bị từ chối không để lại gì trên đĩa', storedFiles(), before);
 }
 
+/**
+ * Máy chủ có sẵn của PHP 8.6 tự trả 413 và ngắt kết nối trước khi chạy ứng dụng, nên client nhận
+ * 413 hoặc lỗi kết nối. PHP cũ hơn vẫn chạy ứng dụng, và ứng dụng phải báo đúng câu của đề.
+ */
+async function sendOverPostMaxSize(client, target) {
+  try {
+    const r = await send(client, target, padded(9 * 1024 * 1024), 'qua-co.png');
+    return r.message?.startsWith('HTTP 413') ? { ...r, status: 413 } : r;
+  } catch (error) {
+    const code = error.cause?.code;
+    if (!['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET'].includes(code)) throw error;
+    return { status: 413, message: `máy chủ ngắt kết nối (${code})` };
+  }
+}
+
 async function checkSize({ t, environment, admin, storedFiles, storedPath }) {
   for (const [target, message] of [
     ['avatar', AVATAR_SIZE],
@@ -156,7 +171,6 @@ async function checkSize({ t, environment, admin, storedFiles, storedPath }) {
     for (const [label, size] of [
       ['2MB + 1 byte', MAX_BYTES + 1],
       ['3MB', 3 * 1024 * 1024],
-      ['9MB, vượt cả post_max_size', 9 * 1024 * 1024],
     ]) {
       const responses = [
         await send(admin, target, padded(size), 'qua-co.png', '&dry_run=1'),
@@ -165,6 +179,12 @@ async function checkSize({ t, environment, admin, storedFiles, storedPath }) {
       const wrong = responses.find((r) => r.status !== 422 || r.errors?.[target] !== message);
       t.check(`${target} từ chối ảnh ${label}, không lưu gì`, !wrong && storedFiles() === before, wrong);
     }
+    r = await sendOverPostMaxSize(admin, target);
+    t.check(
+      `${target} từ chối ảnh vượt cả post_max_size, không lưu gì`,
+      (r.status === 413 || (r.status === 422 && r.errors?.[target] === message)) && storedFiles() === before,
+      r,
+    );
   }
 }
 
