@@ -45,6 +45,7 @@ team_14_no_4/
    mysql -u root < sql/seed.sql
    ```
    *(Cả hai tệp đều an toàn khi chạy lại nhiều lần, không gây trùng dữ liệu.)*
+   *(Máy đã nạp bộ dữ liệu mẫu cũ — `gv01@hus.edu.vn`... — thì `seed.sql` tự dừng với lỗi `Subquery returns more than 1 row`. Sao lưu nếu cần, xóa CSDL `final_course` rồi nạp lại cả 2 tệp.)*
 
 ### Bước 2: Chạy Backend PHP (`http://127.0.0.1:8000`)
 Mở terminal tại thư mục `final-api`:
@@ -70,12 +71,15 @@ Truy cập trình duyệt tại **`http://localhost:5173`**.
 |---|---|---|---|
 | **Admin** | `admin001` | `Admin@123` | Hoạt động (`actived_flag = 1`) |
 | **Admin** | `admin002` | `Admin@123` | Bị khóa (`actived_flag = 0`) — kiểm thử chặn đăng nhập |
-| **Giáo viên** | `gv01@hus.edu.vn` | `User@1234` | Hoạt động (`GV001`), đang mượn đúng hạn, 0 quá hạn |
-| **Sinh viên** | `sv01@hus.edu.vn` | `User@1234` | Hoạt động (`SV23001`), có phiếu đã gia hạn & quá hạn `1–3` ngày |
-| **Sinh viên** | `sv02@hus.edu.vn` | `User@1234` | Hoạt động (`SV23002`), đang có `reset_requested = 1` & quá hạn `4–7`, `8–14` ngày |
-| **Giáo viên** | `reader03@hus.edu.vn` | `User@1234` | Hoạt động, tự đăng ký (`user_code = NULL`), quá hạn `>14` ngày |
-| **Sinh viên** | `pending@hus.edu.vn` | `User@1234` | Chưa kích hoạt (`status = 0`), có token kích hoạt còn hạn 24h |
-| **Sinh viên** | `locked@hus.edu.vn` | `User@1234` | Bị khóa (`status = 2`) — kiểm thử chặn đăng nhập |
+| **Sinh viên** | `sv001@example.com` | `User@1234` | Nguyễn Văn A (`SV001`): đang mượn 2 / 5, 0 quá hạn, 1 phiếu còn gia hạn được, 1 phiếu đã gia hạn |
+| **Sinh viên** | `user14@example.com` | `User@1234` | Trần Thu Hà (`SV014`): đang mượn 2 / 5, 0 quá hạn — dùng để lập phiếu mượn |
+| **Sinh viên** | `user31@example.com` | `User@1234` | Lê Minh Đức (`SV031`): đang mượn đủ 5 / 5, đều quá hạn — kiểm thử chặn mượn |
+| **Giáo viên** | `user05@example.com` | `User@1234` | Phạm Văn Minh (`GV005`): đang mượn đủ 10 / 10, có sách quá hạn |
+| **Giáo viên** | `user07@example.com` | `User@1234` | Đang có `reset_requested = 1` |
+| **Giáo viên** | `user01@example.com` | `User@1234` | Chưa kích hoạt (`status = 0`), token còn hạn 24h kể từ lúc nạp |
+| **Giáo viên** | `user23@example.com` | `User@1234` | Bị khóa (`status = 2`) — kiểm thử chặn đăng nhập |
+
+Dữ liệu lấy từ bản giao diện `No4_quan_ly_thu_vien.html`: 6 thể loại, 93 đầu sách, 94 bạn đọc, 228 phiếu. Các điểm khác bản giao diện ghi ở đầu `sql/seed.sql`.
 
 ## 5. Quy trình Git & nguyên tắc làm việc nhóm
 
@@ -95,3 +99,15 @@ Truy cập trình duyệt tại **`http://localhost:5173`**.
 - [Bảng phân công 2 thành viên (ánh xạ A/B/C)](docs/phan_cong.md)
 - [Hợp đồng kiến trúc & kỹ thuật dùng chung](docs/architecture_contract.md)
 - [Checklist tiến độ 32 BB + 3 NC và ca nghiệm thu T5](docs/checklist.md)
+
+## 7. Kiểm thử tự động (CI)
+
+GitHub Actions chạy `.github/workflows/ci.yml` mỗi khi push lên bất kỳ nhánh nào, khi có Pull Request từ fork vào `main`, hoặc khi bấm **Run workflow** trong tab **Actions**. PR từ nhánh trong repo dùng kết quả của lượt push trên cùng commit.
+
+| Job | Nội dung kiểm tra | Chạy tương tự trên máy |
+|---|---|---|
+| **Cú pháp PHP** | `php -l` mọi tệp trong `final-api` (PHP `8.6`) | `php -l <tệp>` |
+| **Kiểm thử API** | Gọi API thật với CSDL tạm `final_course_test` (MariaDB `10.4`) | `node tests/api/run.mjs` |
+| **Build frontend** | `npm ci` và `npm run build` (Node.js `26`) | `cd final-frontend`, rồi `npm run build` |
+
+Chỉ merge khi cả 3 job đều xanh. Job đỏ: mở tab **Actions**, chọn lượt chạy và xem log của bước lỗi.

@@ -1,290 +1,485 @@
 -- ============================================================================
 -- Team 14 - No4: Quan ly thu vien
--- Du lieu mau (Idempotent - chay lap an toan khong trung ban ghi)
+-- Du lieu mau lay tu ban giao dien No4_quan_ly_thu_vien.html
+-- (Idempotent - chay lap an toan, khong trung ban ghi)
 -- Mat khau mau:
 --   Admin (admin001, admin002): Admin@123
 --   User  (cac tai khoan ban doc): User@1234
+-- Ngay muon/tra tinh tuong doi theo CURDATE(), moc 2026-11-27 cua ban giao dien
+-- la hom nay, nen so ngay qua han luon giong mau.
+-- Khac ban giao dien (do mau tu mau thuan hoac trai rang buoc CSDL):
+--   - ISBN la khoa duy nhat: chi ban in dau co ISBN, cac "tai ban" de NULL.
+--   - GV005, SV014, SV031 la ban doc cua No11/No12, thay 3 dong user05, user14,
+--     user31 cua No8. Them SV001 (No10, No16, No18).
+--   - Phieu nao lam ban doc vuot so cuon toi da / muon khi dang qua han thi
+--     chuyen sang ban doc khac cung loai; giu nguyen sach va ngay.
 -- ============================================================================
 
 USE final_course;
 
 SET NAMES utf8mb4;
 
--- 1. Quan tri vien (2 ban ghi)
+-- Chan nap chong len bo du lieu mau cu (id trung nhau se gan sai nguoi/sach).
+-- Neu dung o day voi loi "Subquery returns more than 1 row": sao luu, xoa CSDL
+-- final_course, chay lai schema.sql roi seed.sql.
+SELECT IF(
+    EXISTS (SELECT 1 FROM users WHERE id = 1 AND email <> 'sv001@example.com')
+    OR EXISTS (SELECT 1 FROM books WHERE id = 1 AND isbn IS NOT NULL),
+    (SELECT 1 UNION SELECT 2),
+    0
+) AS seed_guard;
+
+-- 1. Quan tri vien
 INSERT INTO admins (id, login_id, password, actived_flag)
 VALUES
     (1, 'admin001', '$2y$10$KTkZSbBCxLuLWvqwlfv7Ne6R9bfKgvDZxr9ui3qRn/.6UDQKRpeHy', 1),
     (2, 'admin002', '$2y$10$KTkZSbBCxLuLWvqwlfv7Ne6R9bfKgvDZxr9ui3qRn/.6UDQKRpeHy', 0)
 ON DUPLICATE KEY UPDATE id = id;
 
--- 2. Quy dinh muon tra (2 ban ghi: 1=Giao vien, 2=Sinh vien)
+-- 2. Quy dinh muon tra (1=Giao vien, 2=Sinh vien)
 INSERT INTO loan_rules (id, user_type, max_books, loan_days, renew_days, max_renew)
 VALUES
     (1, 1, 10, 30, 7, 1),
     (2, 2, 5, 14, 7, 1)
 ON DUPLICATE KEY UPDATE id = id;
 
--- 3. Ban doc (6 ban ghi)
-INSERT INTO users (
-    id, type, name, user_code, avatar, description, email, password,
-    status, activation_token, token_expired, last_login,
-    reset_requested, reset_requested_at
-)
+-- 3. Ban doc (94 ban ghi; id giam dan theo STT cua No8 vi danh sach xep id DESC)
+INSERT INTO users (id, type, name, user_code, description, email, password, status, activation_token, token_expired, reset_requested, reset_requested_at, created)
 VALUES
-    (
-        1, 1, 'TS. Nguyễn Văn An', 'GV001', '',
-        'Giảng viên Khoa Toán - Cơ - Tin học',
-        'gv01@hus.edu.vn',
-        '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq',
-        1, '', NULL, NULL, 0, NULL
-    ),
-    (
-        2, 2, 'Trần Minh Khôi', 'SV23001', '',
-        'Sinh viên K68 Khoa học máy tính',
-        'sv01@hus.edu.vn',
-        '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq',
-        1, '', NULL, NULL, 0, NULL
-    ),
-    (
-        3, 2, 'Lê Thu Hà', 'SV23002', '',
-        'Sinh viên K68 Toán tin - đã gửi yêu cầu cấp lại mật khẩu',
-        'sv02@hus.edu.vn',
-        '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq',
-        1, '', NULL, NULL, 1, NOW()
-    ),
-    (
-        4, 1, 'Phạm Quốc Bảo', NULL, '',
-        'Bạn đọc tự đăng ký, chưa được cấp mã bạn đọc',
-        'reader03@hus.edu.vn',
-        '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq',
-        1, '', NULL, NULL, 0, NULL
-    ),
-    (
-        5, 2, 'Hoàng Lan Anh', NULL, '',
-        'Tài khoản chờ kích hoạt qua email',
-        'pending@hus.edu.vn',
-        '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq',
-        0,
-        'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
-        DATE_ADD(NOW(), INTERVAL 24 HOUR),
-        NULL, 0, NULL
-    ),
-    (
-        6, 2, 'Đỗ Văn Hùng', 'SV23099', '',
-        'Tài khoản bị khóa do vi phạm nội quy',
-        'locked@hus.edu.vn',
-        '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq',
-        2, '', NULL, NULL, 0, NULL
-    )
+    (94, 1, 'Nguyễn Văn An', NULL, '', 'user01@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 0, 'aa5005e9c90b13dddac19f75a3c0265fdbdb6735d9bf821d6111df37921cfe35', DATE_ADD(NOW(), INTERVAL 24 HOUR), 0, NULL, NOW()),
+    (93, 2, 'Trần Văn Hoa', NULL, '', 'user02@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 0, 'b20e2704200c453970b2735cb64b38c3ba053227297be29e610f54d94a2415b0', DATE_ADD(NOW(), INTERVAL 24 HOUR), 0, NULL, NOW()),
+    (92, 1, 'Lê Văn Dung', NULL, '', 'user03@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 0, '236d1fa6104b6118119c18c38cffac5cc30af00a256870a271742479903aaf9f', DATE_ADD(NOW(), INTERVAL 24 HOUR), 0, NULL, NOW()),
+    (91, 2, 'Phạm Thị Minh', NULL, '', 'user04@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 0, 'b67077298466e5c532e3a079b3edc538e39100978e4bf102b87215617ce0d93d', DATE_ADD(NOW(), INTERVAL 24 HOUR), 0, NULL, NOW()),
+    (90, 1, 'Phạm Văn Minh', 'GV005', '', 'user05@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (89, 2, 'Vũ Thị Cường', 'SV006', '', 'user06@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (88, 1, 'Đặng Minh Lan', 'GV007', '', 'user07@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (87, 2, 'Bùi Minh Giang', 'SV008', '', 'user08@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (86, 1, 'Đỗ Minh Bình', 'GV009', '', 'user09@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (85, 2, 'Ngô Thu Khoa', 'SV010', '', 'user10@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (84, 1, 'Nguyễn Thu Em', 'GV011', '', 'user11@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (83, 2, 'Trần Thu An', 'SV012', '', 'user12@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (82, 1, 'Lê Đức Hoa', 'GV013', '', 'user13@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (81, 2, 'Trần Thu Hà', 'SV014', '', 'user14@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (80, 1, 'Hoàng Đức Minh', 'GV015', '', 'user15@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (79, 2, 'Vũ Văn Hải', 'SV016', '', 'user16@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (78, 1, 'Đặng Văn Cường', 'GV017', '', 'user17@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (77, 2, 'Bùi Văn Lan', 'SV018', '', 'user18@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (76, 1, 'Đỗ Thị Giang', 'GV019', '', 'user19@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (75, 2, 'Ngô Thị Bình', 'SV020', '', 'user20@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (74, 1, 'Nguyễn Thị Khoa', 'GV021', '', 'user21@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (73, 2, 'Trần Minh Em', 'SV022', '', 'user22@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (72, 1, 'Lê Minh An', 'GV023', '', 'user23@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 2, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (71, 2, 'Phạm Minh Hoa', 'SV024', '', 'user24@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (70, 1, 'Hoàng Thu Dung', 'GV025', '', 'user25@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (69, 2, 'Vũ Thu Minh', 'SV026', '', 'user26@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (68, 1, 'Đặng Thu Hải', 'GV027', '', 'user27@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (67, 2, 'Bùi Đức Cường', 'SV028', '', 'user28@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (66, 1, 'Đỗ Đức Lan', 'GV029', '', 'user29@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (65, 2, 'Ngô Đức Giang', 'SV030', '', 'user30@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (64, 2, 'Lê Minh Đức', 'SV031', '', 'user31@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (63, 2, 'Trần Văn Khoa', 'SV032', '', 'user32@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 2, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (62, 1, 'Lê Văn Em', 'GV033', '', 'user33@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (61, 2, 'Phạm Thị An', 'SV034', '', 'user34@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (60, 1, 'Hoàng Thị Hoa', 'GV035', '', 'user35@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (59, 2, 'Vũ Thị Dung', 'SV036', '', 'user36@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (58, 1, 'Đặng Minh Minh', 'GV037', '', 'user37@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (57, 2, 'Bùi Minh Hải', 'SV038', '', 'user38@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (56, 1, 'Đỗ Minh Cường', 'GV039', '', 'user39@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (55, 2, 'Ngô Thu Lan', 'SV040', '', 'user40@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (54, 1, 'Nguyễn Thu Giang', 'GV041', '', 'user41@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 2, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (53, 2, 'Trần Thu Bình', 'SV042', '', 'user42@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (52, 1, 'Lê Đức Khoa', 'GV043', '', 'user43@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (51, 2, 'Phạm Đức Em', 'SV044', '', 'user44@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (50, 1, 'Hoàng Đức An', 'GV045', '', 'user45@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (49, 2, 'Vũ Văn Hoa', 'SV046', '', 'user46@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (48, 1, 'Đặng Văn Dung', 'GV047', '', 'user47@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (47, 2, 'Bùi Văn Minh', 'SV048', '', 'user48@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (46, 1, 'Đỗ Thị Hải', 'GV049', '', 'user49@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (45, 2, 'Ngô Thị Cường', 'SV050', '', 'user50@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 2, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (44, 1, 'Nguyễn Thị Lan', 'GV051', '', 'user51@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (43, 2, 'Trần Minh Giang', 'SV052', '', 'user52@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (42, 1, 'Lê Minh Bình', 'GV053', '', 'user53@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (41, 2, 'Phạm Minh Khoa', 'SV054', '', 'user54@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (40, 1, 'Hoàng Thu Em', 'GV055', '', 'user55@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (39, 2, 'Vũ Thu An', 'SV056', '', 'user56@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (38, 1, 'Đặng Thu Hoa', 'GV057', '', 'user57@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (37, 2, 'Bùi Đức Dung', 'SV058', '', 'user58@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (36, 1, 'Đỗ Đức Minh', 'GV059', '', 'user59@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 2, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (35, 2, 'Ngô Đức Hải', 'SV060', '', 'user60@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (34, 1, 'Nguyễn Văn Cường', 'GV061', '', 'user61@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (33, 2, 'Trần Văn Lan', 'SV062', '', 'user62@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (32, 1, 'Lê Văn Giang', 'GV063', '', 'user63@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (31, 2, 'Phạm Thị Bình', 'SV064', '', 'user64@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (30, 1, 'Hoàng Thị Khoa', 'GV065', '', 'user65@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (29, 2, 'Vũ Thị Em', 'SV066', '', 'user66@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (28, 1, 'Đặng Minh An', 'GV067', '', 'user67@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (27, 2, 'Bùi Minh Hoa', 'SV068', '', 'user68@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 2, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (26, 1, 'Đỗ Minh Dung', 'GV069', '', 'user69@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (25, 2, 'Ngô Thu Minh', 'SV070', '', 'user70@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (24, 1, 'Nguyễn Thu Hải', 'GV071', '', 'user71@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (23, 2, 'Trần Thu Cường', 'SV072', '', 'user72@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (22, 1, 'Lê Đức Lan', 'GV073', '', 'user73@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (21, 2, 'Phạm Đức Giang', 'SV074', '', 'user74@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (20, 1, 'Hoàng Đức Bình', 'GV075', '', 'user75@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (19, 2, 'Vũ Văn Khoa', 'SV076', '', 'user76@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (18, 1, 'Đặng Văn Em', 'GV077', '', 'user77@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 2, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (17, 2, 'Bùi Văn An', 'SV078', '', 'user78@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (16, 1, 'Đỗ Thị Hoa', 'GV079', '', 'user79@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (15, 2, 'Ngô Thị Dung', 'SV080', '', 'user80@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (14, 1, 'Nguyễn Thị Minh', 'GV081', '', 'user81@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (13, 2, 'Trần Minh Hải', 'SV082', '', 'user82@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (12, 1, 'Lê Minh Cường', 'GV083', '', 'user83@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (11, 2, 'Phạm Minh Lan', 'SV084', '', 'user84@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (10, 1, 'Hoàng Thu Giang', 'GV085', '', 'user85@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (9, 2, 'Vũ Thu Bình', 'SV086', '', 'user86@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 2, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (8, 1, 'Đặng Thu Khoa', 'GV087', '', 'user87@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (7, 2, 'Bùi Đức Em', 'SV088', '', 'user88@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (6, 1, 'Đỗ Đức An', 'GV089', '', 'user89@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (5, 2, 'Ngô Đức Hoa', 'SV090', '', 'user90@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (4, 1, 'Nguyễn Văn Dung', 'GV091', '', 'user91@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (3, 2, 'Trần Văn Minh', 'SV092', '', 'user92@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 1, NOW(), DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (2, 1, 'Lê Văn Hải', 'GV093', '', 'user93@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY)),
+    (1, 2, 'Nguyễn Văn A', 'SV001', 'Sinh viên năm 3.', 'sv001@example.com', '$2y$10$4OGBpEjW3B/k6vuec1h69OWsCZVD/CsJJYxjo32UPAxk/9QeAjiQq', 1, '', NULL, 0, NULL, DATE_SUB(NOW(), INTERVAL 460 DAY))
 ON DUPLICATE KEY UPDATE id = id;
 
--- 4. The loai sach (6 ban ghi; id=6 TC01 khong co sach de test Xoa o No2)
+-- 4. The loai (No2)
 INSERT INTO categories (id, code, name, sort_order)
 VALUES
-    (1, 'CNTT', 'Công nghệ thông tin', 10),
-    (2, 'TOAN', 'Toán học', 20),
-    (3, 'VL01', 'Vật lý', 30),
-    (4, 'KT01', 'Kinh tế', 40),
-    (5, 'VH01', 'Văn học', 50),
-    (6, 'TC01', 'Tạp chí khoa học', 60)
+    (6, 'CNTT', 'Công nghệ thông tin', 10),
+    (5, 'KT', 'Kinh tế', 20),
+    (4, 'NN', 'Ngoại ngữ', 30),
+    (3, 'VH', 'Văn học', 40),
+    (2, 'KH', 'Khoa học tự nhiên', 50),
+    (1, 'GT', 'Giáo trình', 60)
 ON DUPLICATE KEY UPDATE id = id;
 
--- 5. Dau sach (10 ban ghi; phan bo trong categories 1..5)
---    id=8: isbn = NULL
---    id=9: quantity = 1, 0 dang muon (test muon dong thoi cuon cuoi cung)
---    id=10: quantity = 1, 1 dang muon -> 0 con lai (test OPAC du kien co sach)
-INSERT INTO books (
-    id, category_id, isbn, name, author, publisher, publish_year,
-    shelf, quantity, cover, description
-)
+-- 5. Dau sach (93 ban ghi; No5, No17)
+INSERT INTO books (id, category_id, isbn, name, author, publisher, publish_year, shelf, quantity, description)
 VALUES
-    (
-        1, 1, '9786040000011',
-        'Cấu trúc dữ liệu và giải thuật', 'Nguyễn Đức Nghĩa',
-        'NXB Bách Khoa Hà Nội', 2021, 'A1-01', 5, '',
-        'Giáo trình nền tảng về danh sách, cây, đồ thị và thuật toán sắp xếp.'
-    ),
-    (
-        2, 1, '9786040000028',
-        'Phát triển ứng dụng Web với PHP và Vue', 'Trần Quốc Tuấn',
-        'NXB Khoa học và Kỹ thuật', 2024, 'A1-02', 4, '',
-        'Hướng dẫn xây dựng REST API với PHP PDO và SPA bằng Vue 3.'
-    ),
-    (
-        3, 1, '9786040000035',
-        'Hệ quản trị cơ sở dữ liệu MySQL', 'Lê Văn Minh',
-        'NXB Thông tin và Truyền thông', 2022, 'A1-03', 3, '',
-        'Thiết kế lược đồ chuẩn hóa, chỉ mục và tối ưu truy vấn SQL.'
-    ),
-    (
-        4, 2, '9786040000042',
-        'Giải tích hàm và ứng dụng', 'Nguyễn Văn Khuê',
-        'NXB Đại học Quốc gia Hà Nội', 2020, 'B2-01', 4, '',
-        'Không gian Banach, không gian Hilbert và các toán tử tuyến tính.'
-    ),
-    (
-        5, 2, '9786040000059',
-        'Xác suất thống kê đại cương', 'Đặng Hùng Thắng',
-        'NXB Giáo dục Việt Nam', 2021, 'B2-02', 3, '',
-        'Lý thuyết xác suất, biến ngẫu nhiên và kiểm định giả thuyết thống kê.'
-    ),
-    (
-        6, 3, '9786040000066',
-        'Cơ học lượng tử cơ sở', 'Đào Vọng Đức',
-        'NXB Đại học Quốc gia Hà Nội', 2019, 'C1-01', 3, '',
-        'Phương trình Schrodinger, nguyên lý bất định và ứng dụng nguyên tử.'
-    ),
-    (
-        7, 4, '9786040000073',
-        'Kinh tế vi mô hiện đại', 'Phạm Văn Dũng',
-        'NXB Kinh tế Quốc dân', 2023, 'D1-04', 2, '',
-        'Phân tích cung cầu, hành vi người tiêu dùng và cấu trúc thị trường.'
-    ),
-    (
-        8, 5, NULL,
-        'Truyện Kiều chú giải', 'Nguyễn Du',
-        'NXB Văn học', 2018, 'E3-02', 2, '',
-        'Bản in chú giải đầy đủ (sách cổ điển không gắn mã ISBN).'
-    ),
-    (
-        9, 1, '9786040000097',
-        'Kiến trúc máy tính nâng cao', 'David A. Patterson',
-        'NXB Khoa học và Kỹ thuật', 2023, 'A2-05', 1, '',
-        'Chỉ có 1 bản in tại thư viện, dùng kiểm thử mượn đồng thời cuốn cuối.'
-    ),
-    (
-        10, 2, '9786040000103',
-        'Đại số tuyến tính chọn lọc', 'Ngô Việt Trung',
-        'NXB Đại học Quốc gia Hà Nội', 2022, 'B1-06', 1, '',
-        'Chỉ có 1 bản in và đang được mượn để kiểm thử ngày dự kiến có lại trên OPAC.'
-    )
+    (93, 6, '9786043236501', 'Lập trình PHP căn bản', 'Phạm Hữu Khang', 'NXB Thanh Niên', 2021, 'A1-01', 5, 'Giáo trình PHP từ cơ bản đến kết nối MySQL.'),
+    (92, 6, '9786043157202', 'MySQL cho người mới bắt đầu', 'Nguyễn Thị Hòa', 'NXB Bách Khoa', 2022, 'B2-02', 4, ''),
+    (91, 6, '9786048043109', 'Vue.js thực hành', 'Trần Minh Đức', 'NXB Thông tin và Truyền thông', 2023, 'C3-03', 3, ''),
+    (90, 1, '9786047342107', 'Cấu trúc dữ liệu và giải thuật', 'Lê Minh Hoàng', 'NXB Đại học Quốc gia', 2019, 'D4-04', 8, ''),
+    (89, 5, '9786049227805', 'Kinh tế vi mô', 'N. Gregory Mankiw', 'NXB Kinh tế TP.HCM', 2020, 'E1-05', 6, ''),
+    (88, 4, '9786041128402', 'Tiếng Nhật sơ cấp Minna no Nihongo 1', '3A Network', 'NXB Trẻ', 2018, 'F2-06', 10, ''),
+    (87, 3, '9786041016402', 'Tôi thấy hoa vàng trên cỏ xanh', 'Nguyễn Nhật Ánh', 'NXB Trẻ', 2018, 'A3-07', 2, ''),
+    (86, 2, '9786040099703', 'Vật lý đại cương tập 1', 'Lương Duyên Bình', 'NXB Giáo dục', 2017, 'B4-08', 7, ''),
+    (85, 6, '9786043440106', 'Clean Code', 'Robert C. Martin', 'NXB Lao động', 2021, 'C1-09', 3, ''),
+    (84, 4, '9786049506205', 'Tiếng Anh chuyên ngành CNTT', 'Thạc Bình Cường', 'NXB Bách Khoa', 2020, 'D2-10', 5, ''),
+    (83, 3, '9786049696807', 'Nhà giả kim', 'Paulo Coelho', 'NXB Văn học', 2020, 'E3-11', 4, ''),
+    (82, 1, '9786046203409', 'Xác suất thống kê', 'Đào Hữu Hồ', 'NXB Đại học Quốc gia', 2016, 'F4-12', 6, ''),
+    (81, 6, NULL, 'Lập trình PHP căn bản (tái bản 2)', 'Phạm Hữu Khang', 'NXB Thanh Niên', 2021, 'A1-01', 5, ''),
+    (80, 6, NULL, 'MySQL cho người mới bắt đầu (tái bản 2)', 'Nguyễn Thị Hòa', 'NXB Bách Khoa', 2022, 'B2-02', 4, ''),
+    (79, 6, NULL, 'Vue.js thực hành (tái bản 2)', 'Trần Minh Đức', 'NXB Thông tin và Truyền thông', 2023, 'C3-03', 3, ''),
+    (78, 1, NULL, 'Cấu trúc dữ liệu và giải thuật (tái bản 2)', 'Lê Minh Hoàng', 'NXB Đại học Quốc gia', 2019, 'D4-04', 8, ''),
+    (77, 5, NULL, 'Kinh tế vi mô (tái bản 2)', 'N. Gregory Mankiw', 'NXB Kinh tế TP.HCM', 2020, 'E1-05', 6, ''),
+    (76, 4, NULL, 'Tiếng Nhật sơ cấp Minna no Nihongo 1 (tái bản 2)', '3A Network', 'NXB Trẻ', 2018, 'F2-06', 10, ''),
+    (75, 3, NULL, 'Tôi thấy hoa vàng trên cỏ xanh (tái bản 2)', 'Nguyễn Nhật Ánh', 'NXB Trẻ', 2018, 'A3-07', 2, ''),
+    (74, 2, NULL, 'Vật lý đại cương tập 1 (tái bản 2)', 'Lương Duyên Bình', 'NXB Giáo dục', 2017, 'B4-08', 7, ''),
+    (73, 6, NULL, 'Clean Code (tái bản 2)', 'Robert C. Martin', 'NXB Lao động', 2021, 'C1-09', 3, ''),
+    (72, 4, NULL, 'Tiếng Anh chuyên ngành CNTT (tái bản 2)', 'Thạc Bình Cường', 'NXB Bách Khoa', 2020, 'D2-10', 5, ''),
+    (71, 3, NULL, 'Nhà giả kim (tái bản 2)', 'Paulo Coelho', 'NXB Văn học', 2020, 'E3-11', 4, ''),
+    (70, 1, NULL, 'Xác suất thống kê (tái bản 2)', 'Đào Hữu Hồ', 'NXB Đại học Quốc gia', 2016, 'F4-12', 6, ''),
+    (69, 6, NULL, 'Lập trình PHP căn bản (tái bản 3)', 'Phạm Hữu Khang', 'NXB Thanh Niên', 2021, 'A1-01', 5, ''),
+    (68, 6, NULL, 'MySQL cho người mới bắt đầu (tái bản 3)', 'Nguyễn Thị Hòa', 'NXB Bách Khoa', 2022, 'B2-02', 4, ''),
+    (67, 6, NULL, 'Vue.js thực hành (tái bản 3)', 'Trần Minh Đức', 'NXB Thông tin và Truyền thông', 2023, 'C3-03', 3, ''),
+    (66, 1, NULL, 'Cấu trúc dữ liệu và giải thuật (tái bản 3)', 'Lê Minh Hoàng', 'NXB Đại học Quốc gia', 2019, 'D4-04', 8, ''),
+    (65, 5, NULL, 'Kinh tế vi mô (tái bản 3)', 'N. Gregory Mankiw', 'NXB Kinh tế TP.HCM', 2020, 'E1-05', 6, ''),
+    (64, 4, NULL, 'Tiếng Nhật sơ cấp Minna no Nihongo 1 (tái bản 3)', '3A Network', 'NXB Trẻ', 2018, 'F2-06', 10, ''),
+    (63, 3, NULL, 'Tôi thấy hoa vàng trên cỏ xanh (tái bản 3)', 'Nguyễn Nhật Ánh', 'NXB Trẻ', 2018, 'A3-07', 2, ''),
+    (62, 2, NULL, 'Vật lý đại cương tập 1 (tái bản 3)', 'Lương Duyên Bình', 'NXB Giáo dục', 2017, 'B4-08', 7, ''),
+    (61, 6, NULL, 'Clean Code (tái bản 3)', 'Robert C. Martin', 'NXB Lao động', 2021, 'C1-09', 3, ''),
+    (60, 4, NULL, 'Tiếng Anh chuyên ngành CNTT (tái bản 3)', 'Thạc Bình Cường', 'NXB Bách Khoa', 2020, 'D2-10', 5, ''),
+    (59, 3, NULL, 'Nhà giả kim (tái bản 3)', 'Paulo Coelho', 'NXB Văn học', 2020, 'E3-11', 4, ''),
+    (58, 1, NULL, 'Xác suất thống kê (tái bản 3)', 'Đào Hữu Hồ', 'NXB Đại học Quốc gia', 2016, 'F4-12', 6, ''),
+    (57, 6, NULL, 'Lập trình PHP căn bản (tái bản 4)', 'Phạm Hữu Khang', 'NXB Thanh Niên', 2021, 'A1-01', 5, ''),
+    (56, 6, NULL, 'MySQL cho người mới bắt đầu (tái bản 4)', 'Nguyễn Thị Hòa', 'NXB Bách Khoa', 2022, 'B2-02', 4, ''),
+    (55, 6, NULL, 'Vue.js thực hành (tái bản 4)', 'Trần Minh Đức', 'NXB Thông tin và Truyền thông', 2023, 'C3-03', 3, ''),
+    (54, 1, NULL, 'Cấu trúc dữ liệu và giải thuật (tái bản 4)', 'Lê Minh Hoàng', 'NXB Đại học Quốc gia', 2019, 'D4-04', 8, ''),
+    (53, 5, NULL, 'Kinh tế vi mô (tái bản 4)', 'N. Gregory Mankiw', 'NXB Kinh tế TP.HCM', 2020, 'E1-05', 6, ''),
+    (52, 4, NULL, 'Tiếng Nhật sơ cấp Minna no Nihongo 1 (tái bản 4)', '3A Network', 'NXB Trẻ', 2018, 'F2-06', 10, ''),
+    (51, 3, NULL, 'Tôi thấy hoa vàng trên cỏ xanh (tái bản 4)', 'Nguyễn Nhật Ánh', 'NXB Trẻ', 2018, 'A3-07', 2, ''),
+    (50, 2, NULL, 'Vật lý đại cương tập 1 (tái bản 4)', 'Lương Duyên Bình', 'NXB Giáo dục', 2017, 'B4-08', 7, ''),
+    (49, 6, NULL, 'Clean Code (tái bản 4)', 'Robert C. Martin', 'NXB Lao động', 2021, 'C1-09', 3, ''),
+    (48, 4, NULL, 'Tiếng Anh chuyên ngành CNTT (tái bản 4)', 'Thạc Bình Cường', 'NXB Bách Khoa', 2020, 'D2-10', 5, ''),
+    (47, 3, NULL, 'Nhà giả kim (tái bản 4)', 'Paulo Coelho', 'NXB Văn học', 2020, 'E3-11', 4, ''),
+    (46, 1, NULL, 'Xác suất thống kê (tái bản 4)', 'Đào Hữu Hồ', 'NXB Đại học Quốc gia', 2016, 'F4-12', 6, ''),
+    (45, 6, NULL, 'Lập trình PHP căn bản (tái bản 5)', 'Phạm Hữu Khang', 'NXB Thanh Niên', 2021, 'A1-01', 5, ''),
+    (44, 6, NULL, 'MySQL cho người mới bắt đầu (tái bản 5)', 'Nguyễn Thị Hòa', 'NXB Bách Khoa', 2022, 'B2-02', 4, ''),
+    (43, 6, NULL, 'Vue.js thực hành (tái bản 5)', 'Trần Minh Đức', 'NXB Thông tin và Truyền thông', 2023, 'C3-03', 3, ''),
+    (42, 1, NULL, 'Cấu trúc dữ liệu và giải thuật (tái bản 5)', 'Lê Minh Hoàng', 'NXB Đại học Quốc gia', 2019, 'D4-04', 8, ''),
+    (41, 5, NULL, 'Kinh tế vi mô (tái bản 5)', 'N. Gregory Mankiw', 'NXB Kinh tế TP.HCM', 2020, 'E1-05', 6, ''),
+    (40, 4, NULL, 'Tiếng Nhật sơ cấp Minna no Nihongo 1 (tái bản 5)', '3A Network', 'NXB Trẻ', 2018, 'F2-06', 10, ''),
+    (39, 3, NULL, 'Tôi thấy hoa vàng trên cỏ xanh (tái bản 5)', 'Nguyễn Nhật Ánh', 'NXB Trẻ', 2018, 'A3-07', 2, ''),
+    (38, 2, NULL, 'Vật lý đại cương tập 1 (tái bản 5)', 'Lương Duyên Bình', 'NXB Giáo dục', 2017, 'B4-08', 7, ''),
+    (37, 6, NULL, 'Clean Code (tái bản 5)', 'Robert C. Martin', 'NXB Lao động', 2021, 'C1-09', 3, ''),
+    (36, 4, NULL, 'Tiếng Anh chuyên ngành CNTT (tái bản 5)', 'Thạc Bình Cường', 'NXB Bách Khoa', 2020, 'D2-10', 5, ''),
+    (35, 3, NULL, 'Nhà giả kim (tái bản 5)', 'Paulo Coelho', 'NXB Văn học', 2020, 'E3-11', 4, ''),
+    (34, 1, NULL, 'Xác suất thống kê (tái bản 5)', 'Đào Hữu Hồ', 'NXB Đại học Quốc gia', 2016, 'F4-12', 6, ''),
+    (33, 6, NULL, 'Lập trình PHP căn bản (tái bản 6)', 'Phạm Hữu Khang', 'NXB Thanh Niên', 2021, 'A1-01', 5, ''),
+    (32, 6, NULL, 'MySQL cho người mới bắt đầu (tái bản 6)', 'Nguyễn Thị Hòa', 'NXB Bách Khoa', 2022, 'B2-02', 4, ''),
+    (31, 6, NULL, 'Vue.js thực hành (tái bản 6)', 'Trần Minh Đức', 'NXB Thông tin và Truyền thông', 2023, 'C3-03', 3, ''),
+    (30, 1, NULL, 'Cấu trúc dữ liệu và giải thuật (tái bản 6)', 'Lê Minh Hoàng', 'NXB Đại học Quốc gia', 2019, 'D4-04', 8, ''),
+    (29, 5, NULL, 'Kinh tế vi mô (tái bản 6)', 'N. Gregory Mankiw', 'NXB Kinh tế TP.HCM', 2020, 'E1-05', 6, ''),
+    (28, 4, NULL, 'Tiếng Nhật sơ cấp Minna no Nihongo 1 (tái bản 6)', '3A Network', 'NXB Trẻ', 2018, 'F2-06', 10, ''),
+    (27, 3, NULL, 'Tôi thấy hoa vàng trên cỏ xanh (tái bản 6)', 'Nguyễn Nhật Ánh', 'NXB Trẻ', 2018, 'A3-07', 2, ''),
+    (26, 2, NULL, 'Vật lý đại cương tập 1 (tái bản 6)', 'Lương Duyên Bình', 'NXB Giáo dục', 2017, 'B4-08', 7, ''),
+    (25, 6, NULL, 'Clean Code (tái bản 6)', 'Robert C. Martin', 'NXB Lao động', 2021, 'C1-09', 3, ''),
+    (24, 4, NULL, 'Tiếng Anh chuyên ngành CNTT (tái bản 6)', 'Thạc Bình Cường', 'NXB Bách Khoa', 2020, 'D2-10', 5, ''),
+    (23, 3, NULL, 'Nhà giả kim (tái bản 6)', 'Paulo Coelho', 'NXB Văn học', 2020, 'E3-11', 4, ''),
+    (22, 1, NULL, 'Xác suất thống kê (tái bản 6)', 'Đào Hữu Hồ', 'NXB Đại học Quốc gia', 2016, 'F4-12', 6, ''),
+    (21, 6, NULL, 'Lập trình PHP căn bản (tái bản 7)', 'Phạm Hữu Khang', 'NXB Thanh Niên', 2021, 'A1-01', 5, ''),
+    (20, 6, NULL, 'MySQL cho người mới bắt đầu (tái bản 7)', 'Nguyễn Thị Hòa', 'NXB Bách Khoa', 2022, 'B2-02', 4, ''),
+    (19, 6, NULL, 'Vue.js thực hành (tái bản 7)', 'Trần Minh Đức', 'NXB Thông tin và Truyền thông', 2023, 'C3-03', 3, ''),
+    (18, 1, NULL, 'Cấu trúc dữ liệu và giải thuật (tái bản 7)', 'Lê Minh Hoàng', 'NXB Đại học Quốc gia', 2019, 'D4-04', 8, ''),
+    (17, 5, NULL, 'Kinh tế vi mô (tái bản 7)', 'N. Gregory Mankiw', 'NXB Kinh tế TP.HCM', 2020, 'E1-05', 6, ''),
+    (16, 4, NULL, 'Tiếng Nhật sơ cấp Minna no Nihongo 1 (tái bản 7)', '3A Network', 'NXB Trẻ', 2018, 'F2-06', 10, ''),
+    (15, 3, NULL, 'Tôi thấy hoa vàng trên cỏ xanh (tái bản 7)', 'Nguyễn Nhật Ánh', 'NXB Trẻ', 2018, 'A3-07', 2, ''),
+    (14, 2, NULL, 'Vật lý đại cương tập 1 (tái bản 7)', 'Lương Duyên Bình', 'NXB Giáo dục', 2017, 'B4-08', 7, ''),
+    (13, 6, NULL, 'Clean Code (tái bản 7)', 'Robert C. Martin', 'NXB Lao động', 2021, 'C1-09', 3, ''),
+    (12, 4, NULL, 'Tiếng Anh chuyên ngành CNTT (tái bản 7)', 'Thạc Bình Cường', 'NXB Bách Khoa', 2020, 'D2-10', 5, ''),
+    (11, 3, NULL, 'Nhà giả kim (tái bản 7)', 'Paulo Coelho', 'NXB Văn học', 2020, 'E3-11', 4, ''),
+    (10, 1, NULL, 'Xác suất thống kê (tái bản 7)', 'Đào Hữu Hồ', 'NXB Đại học Quốc gia', 2016, 'F4-12', 6, ''),
+    (9, 6, NULL, 'Lập trình PHP căn bản (tái bản 8)', 'Phạm Hữu Khang', 'NXB Thanh Niên', 2021, 'A1-01', 5, ''),
+    (8, 6, NULL, 'MySQL cho người mới bắt đầu (tái bản 8)', 'Nguyễn Thị Hòa', 'NXB Bách Khoa', 2022, 'B2-02', 4, ''),
+    (7, 6, NULL, 'Vue.js thực hành (tái bản 8)', 'Trần Minh Đức', 'NXB Thông tin và Truyền thông', 2023, 'C3-03', 3, ''),
+    (6, 1, NULL, 'Cấu trúc dữ liệu và giải thuật (tái bản 8)', 'Lê Minh Hoàng', 'NXB Đại học Quốc gia', 2019, 'D4-04', 8, ''),
+    (5, 5, NULL, 'Kinh tế vi mô (tái bản 8)', 'N. Gregory Mankiw', 'NXB Kinh tế TP.HCM', 2020, 'E1-05', 6, ''),
+    (4, 4, NULL, 'Tiếng Nhật sơ cấp Minna no Nihongo 1 (tái bản 8)', '3A Network', 'NXB Trẻ', 2018, 'F2-06', 10, ''),
+    (3, 3, NULL, 'Tôi thấy hoa vàng trên cỏ xanh (tái bản 8)', 'Nguyễn Nhật Ánh', 'NXB Trẻ', 2018, 'A3-07', 2, ''),
+    (2, 2, NULL, 'Vật lý đại cương tập 1 (tái bản 8)', 'Lương Duyên Bình', 'NXB Giáo dục', 2017, 'B4-08', 7, ''),
+    (1, 6, NULL, 'Clean Code (tái bản 8)', 'Robert C. Martin', 'NXB Lao động', 2021, 'C1-09', 3, '')
 ON DUPLICATE KEY UPDATE id = id;
 
--- 6. Phieu muon tra (14 ban ghi dung ngay tuong doi CURDATE())
-INSERT INTO book_transactions (
-    id, book_id, user_id, borrowed_date, return_plan_date, return_actual_date,
-    renew_count, lend_admin_id, return_admin_id, description
-)
+-- 6. Phieu muon tra (228 ban ghi; No12, No13, No18 va so dang muon cua No5)
+INSERT INTO book_transactions (id, book_id, user_id, borrowed_date, return_plan_date, return_actual_date, renew_count, lend_admin_id, return_admin_id)
 VALUES
-    -- (a) Dang muon dung han (3 phieu)
-    -- id=1: book 10 (het sach -> OPAC hien ngay du kien co sach)
-    (
-        1, 10, 1,
-        DATE_SUB(CURDATE(), INTERVAL 10 DAY),
-        DATE_ADD(CURDATE(), INTERVAL 20 DAY),
-        NULL, 0, 1, NULL,
-        'Đang mượn đúng hạn - giữ bản duy nhất của sách 10'
-    ),
-    -- id=2: sap den han trong 3 ngay (con 2 ngay)
-    (
-        2, 1, 1,
-        DATE_SUB(CURDATE(), INTERVAL 28 DAY),
-        DATE_ADD(CURDATE(), INTERVAL 2 DAY),
-        NULL, 0, 1, NULL,
-        'Đang mượn đúng hạn - sắp đến hạn trong 3 ngày'
-    ),
-    -- id=3: da gia han 1 lan (renew_count = 1)
-    (
-        3, 2, 2,
-        DATE_SUB(CURDATE(), INTERVAL 15 DAY),
-        DATE_ADD(CURDATE(), INTERVAL 6 DAY),
-        NULL, 1, 1, NULL,
-        'Đang mượn đúng hạn - đã gia hạn tối đa 1 lần'
-    ),
-
-    -- (b) Qua han du ca 4 nhom (4 phieu)
-    -- id=4: qua han 2 ngay (nhom 1-3 ngay)
-    (
-        4, 3, 2,
-        DATE_SUB(CURDATE(), INTERVAL 16 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 2 DAY),
-        NULL, 0, 1, NULL,
-        'Quá hạn 2 ngày (nhóm 1-3 ngày)'
-    ),
-    -- id=5: qua han 5 ngay (nhom 4-7 ngay)
-    (
-        5, 4, 3,
-        DATE_SUB(CURDATE(), INTERVAL 19 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 5 DAY),
-        NULL, 0, 1, NULL,
-        'Quá hạn 5 ngày (nhóm 4-7 ngày)'
-    ),
-    -- id=6: qua han 10 ngay (nhom 8-14 ngay, da gia han)
-    (
-        6, 5, 3,
-        DATE_SUB(CURDATE(), INTERVAL 24 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 10 DAY),
-        NULL, 1, 1, NULL,
-        'Quá hạn 10 ngày (nhóm 8-14 ngày)'
-    ),
-    -- id=7: qua han 20 ngay (nhom >14 ngay)
-    (
-        7, 6, 4,
-        DATE_SUB(CURDATE(), INTERVAL 50 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 20 DAY),
-        NULL, 0, 1, NULL,
-        'Quá hạn 20 ngày (nhóm trên 14 ngày)'
-    ),
-
-    -- (c) Da tra dung han trong 12 thang gan nhat (3 phieu)
-    (
-        8, 1, 2,
-        DATE_SUB(CURDATE(), INTERVAL 45 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 31 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 33 DAY),
-        0, 1, 1,
-        'Đã trả sớm 2 ngày'
-    ),
-    (
-        9, 2, 1,
-        DATE_SUB(CURDATE(), INTERVAL 60 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 30 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 30 DAY),
-        0, 1, 1,
-        'Đã trả đúng ngày hẹn'
-    ),
-    (
-        10, 7, 4,
-        DATE_SUB(CURDATE(), INTERVAL 90 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 60 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 65 DAY),
-        0, 1, 1,
-        'Đã trả sớm 5 ngày'
-    ),
-
-    -- (d) Da tra muon trong 12 thang gan nhat (2 phieu)
-    (
-        11, 3, 3,
-        DATE_SUB(CURDATE(), INTERVAL 70 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 56 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 52 DAY),
-        0, 1, 1,
-        'Đã trả muộn 4 ngày'
-    ),
-    (
-        12, 8, 2,
-        DATE_SUB(CURDATE(), INTERVAL 120 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 106 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 100 DAY),
-        1, 1, 1,
-        'Đã trả muộn 6 ngày sau khi gia hạn'
-    ),
-
-    -- (e) Phieu cu >13 thang (kiem thu bo loc mac dinh 12 thang o No13)
-    (
-        13, 1, 1,
-        DATE_SUB(CURDATE(), INTERVAL 410 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 380 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 385 DAY),
-        0, 1, 1,
-        'Lịch sử cũ hơn 13 tháng - đã trả đúng hạn'
-    ),
-    (
-        14, 4, 2,
-        DATE_SUB(CURDATE(), INTERVAL 450 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 436 DAY),
-        DATE_SUB(CURDATE(), INTERVAL 430 DAY),
-        0, 1, 1,
-        'Lịch sử cũ hơn 14 tháng - đã trả muộn'
-    )
+    (1, 82, 90, DATE_SUB(CURDATE(), INTERVAL 450 DAY), DATE_SUB(CURDATE(), INTERVAL 420 DAY), DATE_SUB(CURDATE(), INTERVAL 414 DAY), 0, 1, 1),
+    (2, 83, 81, DATE_SUB(CURDATE(), INTERVAL 410 DAY), DATE_SUB(CURDATE(), INTERVAL 396 DAY), DATE_SUB(CURDATE(), INTERVAL 398 DAY), 0, 1, 1),
+    (3, 93, 64, DATE_SUB(CURDATE(), INTERVAL 78 DAY), DATE_SUB(CURDATE(), INTERVAL 57 DAY), DATE_SUB(CURDATE(), INTERVAL 54 DAY), 1, 1, 1),
+    (4, 90, 1, DATE_SUB(CURDATE(), INTERVAL 73 DAY), DATE_SUB(CURDATE(), INTERVAL 59 DAY), DATE_SUB(CURDATE(), INTERVAL 57 DAY), 0, 1, 1),
+    (5, 93, 90, DATE_SUB(CURDATE(), INTERVAL 57 DAY), DATE_SUB(CURDATE(), INTERVAL 27 DAY), DATE_SUB(CURDATE(), INTERVAL 30 DAY), 0, 1, 1),
+    (6, 91, 1, DATE_SUB(CURDATE(), INTERVAL 48 DAY), DATE_SUB(CURDATE(), INTERVAL 34 DAY), DATE_SUB(CURDATE(), INTERVAL 36 DAY), 0, 1, 1),
+    (7, 8, 90, DATE_SUB(CURDATE(), INTERVAL 42 DAY), DATE_SUB(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (8, 87, 81, DATE_SUB(CURDATE(), INTERVAL 42 DAY), DATE_SUB(CURDATE(), INTERVAL 28 DAY), DATE_SUB(CURDATE(), INTERVAL 28 DAY), 0, 1, 1),
+    (9, 2, 90, DATE_SUB(CURDATE(), INTERVAL 41 DAY), DATE_SUB(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (10, 16, 64, DATE_SUB(CURDATE(), INTERVAL 41 DAY), DATE_SUB(CURDATE(), INTERVAL 27 DAY), NULL, 0, 1, NULL),
+    (11, 10, 64, DATE_SUB(CURDATE(), INTERVAL 40 DAY), DATE_SUB(CURDATE(), INTERVAL 26 DAY), NULL, 0, 1, NULL),
+    (12, 24, 81, DATE_SUB(CURDATE(), INTERVAL 40 DAY), DATE_SUB(CURDATE(), INTERVAL 19 DAY), DATE_SUB(CURDATE(), INTERVAL 27 DAY), 1, 1, 1),
+    (13, 38, 90, DATE_SUB(CURDATE(), INTERVAL 40 DAY), DATE_SUB(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (14, 32, 90, DATE_SUB(CURDATE(), INTERVAL 39 DAY), DATE_SUB(CURDATE(), INTERVAL 9 DAY), NULL, 0, 1, NULL),
+    (15, 46, 64, DATE_SUB(CURDATE(), INTERVAL 39 DAY), DATE_SUB(CURDATE(), INTERVAL 25 DAY), NULL, 0, 1, NULL),
+    (16, 40, 64, DATE_SUB(CURDATE(), INTERVAL 38 DAY), DATE_SUB(CURDATE(), INTERVAL 24 DAY), NULL, 0, 1, NULL),
+    (17, 54, 81, DATE_SUB(CURDATE(), INTERVAL 38 DAY), DATE_SUB(CURDATE(), INTERVAL 24 DAY), DATE_SUB(CURDATE(), INTERVAL 26 DAY), 0, 1, 1),
+    (18, 68, 90, DATE_SUB(CURDATE(), INTERVAL 38 DAY), DATE_SUB(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (19, 62, 90, DATE_SUB(CURDATE(), INTERVAL 37 DAY), DATE_SUB(CURDATE(), INTERVAL 7 DAY), NULL, 0, 1, NULL),
+    (20, 76, 64, DATE_SUB(CURDATE(), INTERVAL 37 DAY), DATE_SUB(CURDATE(), INTERVAL 23 DAY), NULL, 0, 1, NULL),
+    (21, 70, 89, DATE_SUB(CURDATE(), INTERVAL 36 DAY), DATE_SUB(CURDATE(), INTERVAL 15 DAY), NULL, 1, 1, NULL),
+    (22, 84, 81, DATE_SUB(CURDATE(), INTERVAL 36 DAY), DATE_SUB(CURDATE(), INTERVAL 22 DAY), DATE_SUB(CURDATE(), INTERVAL 20 DAY), 0, 1, 1),
+    (23, 13, 87, DATE_SUB(CURDATE(), INTERVAL 35 DAY), DATE_SUB(CURDATE(), INTERVAL 14 DAY), NULL, 1, 1, NULL),
+    (24, 92, 90, DATE_SUB(CURDATE(), INTERVAL 35 DAY), DATE_SUB(CURDATE(), INTERVAL 5 DAY), NULL, 0, 1, NULL),
+    (25, 7, 85, DATE_SUB(CURDATE(), INTERVAL 34 DAY), DATE_SUB(CURDATE(), INTERVAL 20 DAY), NULL, 0, 1, NULL),
+    (26, 21, 81, DATE_SUB(CURDATE(), INTERVAL 34 DAY), DATE_SUB(CURDATE(), INTERVAL 20 DAY), DATE_SUB(CURDATE(), INTERVAL 19 DAY), 0, 1, 1),
+    (27, 15, 83, DATE_SUB(CURDATE(), INTERVAL 33 DAY), DATE_SUB(CURDATE(), INTERVAL 19 DAY), DATE_SUB(CURDATE(), INTERVAL 21 DAY), 0, 1, 1),
+    (28, 29, 90, DATE_SUB(CURDATE(), INTERVAL 33 DAY), DATE_SUB(CURDATE(), INTERVAL 3 DAY), NULL, 0, 1, NULL),
+    (29, 43, 79, DATE_SUB(CURDATE(), INTERVAL 33 DAY), DATE_SUB(CURDATE(), INTERVAL 19 DAY), NULL, 0, 1, NULL),
+    (30, 37, 77, DATE_SUB(CURDATE(), INTERVAL 32 DAY), DATE_SUB(CURDATE(), INTERVAL 18 DAY), NULL, 0, 1, NULL),
+    (31, 51, 75, DATE_SUB(CURDATE(), INTERVAL 32 DAY), DATE_SUB(CURDATE(), INTERVAL 18 DAY), DATE_SUB(CURDATE(), INTERVAL 18 DAY), 0, 1, 1),
+    (32, 45, 73, DATE_SUB(CURDATE(), INTERVAL 31 DAY), DATE_SUB(CURDATE(), INTERVAL 17 DAY), DATE_SUB(CURDATE(), INTERVAL 15 DAY), 0, 1, 1),
+    (33, 59, 90, DATE_SUB(CURDATE(), INTERVAL 31 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 1, 1, NULL),
+    (34, 73, 71, DATE_SUB(CURDATE(), INTERVAL 31 DAY), DATE_SUB(CURDATE(), INTERVAL 17 DAY), NULL, 0, 1, NULL),
+    (35, 67, 69, DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_SUB(CURDATE(), INTERVAL 16 DAY), NULL, 0, 1, NULL),
+    (36, 81, 67, DATE_SUB(CURDATE(), INTERVAL 30 DAY), DATE_SUB(CURDATE(), INTERVAL 16 DAY), DATE_SUB(CURDATE(), INTERVAL 17 DAY), 0, 1, 1),
+    (37, 38, 88, DATE_SUB(CURDATE(), INTERVAL 29 DAY), DATE_ADD(CURDATE(), INTERVAL 1 DAY), NULL, 0, 1, NULL),
+    (38, 75, 65, DATE_SUB(CURDATE(), INTERVAL 29 DAY), DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_SUB(CURDATE(), INTERVAL 14 DAY), 0, 1, 1),
+    (39, 89, 90, DATE_SUB(CURDATE(), INTERVAL 29 DAY), DATE_ADD(CURDATE(), INTERVAL 1 DAY), NULL, 0, 1, NULL),
+    (40, 4, 61, DATE_SUB(CURDATE(), INTERVAL 28 DAY), DATE_SUB(CURDATE(), INTERVAL 14 DAY), NULL, 0, 1, NULL),
+    (41, 18, 81, DATE_SUB(CURDATE(), INTERVAL 28 DAY), DATE_SUB(CURDATE(), INTERVAL 14 DAY), DATE_SUB(CURDATE(), INTERVAL 16 DAY), 0, 1, 1),
+    (42, 5, 86, DATE_SUB(CURDATE(), INTERVAL 27 DAY), DATE_ADD(CURDATE(), INTERVAL 3 DAY), NULL, 0, 1, NULL),
+    (43, 12, 81, DATE_SUB(CURDATE(), INTERVAL 27 DAY), DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_SUB(CURDATE(), INTERVAL 13 DAY), 1, 1, 1),
+    (44, 26, 84, DATE_SUB(CURDATE(), INTERVAL 27 DAY), DATE_ADD(CURDATE(), INTERVAL 3 DAY), NULL, 0, 1, NULL),
+    (45, 28, 82, DATE_SUB(CURDATE(), INTERVAL 27 DAY), DATE_ADD(CURDATE(), INTERVAL 3 DAY), NULL, 0, 1, NULL),
+    (46, 44, 80, DATE_SUB(CURDATE(), INTERVAL 27 DAY), DATE_ADD(CURDATE(), INTERVAL 3 DAY), NULL, 0, 1, NULL),
+    (47, 84, 78, DATE_SUB(CURDATE(), INTERVAL 27 DAY), DATE_ADD(CURDATE(), INTERVAL 3 DAY), NULL, 0, 1, NULL),
+    (48, 20, 76, DATE_SUB(CURDATE(), INTERVAL 26 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (49, 34, 59, DATE_SUB(CURDATE(), INTERVAL 26 DAY), DATE_SUB(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (50, 48, 81, DATE_SUB(CURDATE(), INTERVAL 26 DAY), DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_SUB(CURDATE(), INTERVAL 10 DAY), 1, 1, 1),
+    (51, 14, 74, DATE_SUB(CURDATE(), INTERVAL 25 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY), NULL, 0, 1, NULL),
+    (52, 20, 70, DATE_SUB(CURDATE(), INTERVAL 25 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY), NULL, 0, 1, NULL),
+    (53, 42, 57, DATE_SUB(CURDATE(), INTERVAL 25 DAY), DATE_SUB(CURDATE(), INTERVAL 11 DAY), DATE_SUB(CURDATE(), INTERVAL 12 DAY), 0, 1, 1),
+    (54, 56, 68, DATE_SUB(CURDATE(), INTERVAL 25 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY), NULL, 0, 1, NULL),
+    (55, 60, 66, DATE_SUB(CURDATE(), INTERVAL 25 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY), NULL, 0, 1, NULL),
+    (56, 76, 62, DATE_SUB(CURDATE(), INTERVAL 25 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY), NULL, 0, 1, NULL),
+    (57, 77, 60, DATE_SUB(CURDATE(), INTERVAL 25 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY), NULL, 0, 1, NULL),
+    (58, 89, 58, DATE_SUB(CURDATE(), INTERVAL 25 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY), NULL, 0, 1, NULL),
+    (59, 35, 56, DATE_SUB(CURDATE(), INTERVAL 24 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (60, 50, 52, DATE_SUB(CURDATE(), INTERVAL 24 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (61, 64, 55, DATE_SUB(CURDATE(), INTERVAL 24 DAY), DATE_SUB(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (62, 78, 53, DATE_SUB(CURDATE(), INTERVAL 24 DAY), DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_SUB(CURDATE(), INTERVAL 9 DAY), 0, 1, 1),
+    (63, 20, 50, DATE_SUB(CURDATE(), INTERVAL 23 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), NULL, 0, 1, NULL),
+    (64, 22, 48, DATE_SUB(CURDATE(), INTERVAL 23 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), NULL, 0, 1, NULL),
+    (65, 40, 46, DATE_SUB(CURDATE(), INTERVAL 23 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), NULL, 0, 1, NULL),
+    (66, 72, 51, DATE_SUB(CURDATE(), INTERVAL 23 DAY), DATE_SUB(CURDATE(), INTERVAL 9 DAY), DATE_SUB(CURDATE(), INTERVAL 11 DAY), 0, 1, 1),
+    (67, 77, 44, DATE_SUB(CURDATE(), INTERVAL 23 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), NULL, 0, 1, NULL),
+    (68, 86, 42, DATE_SUB(CURDATE(), INTERVAL 23 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), NULL, 0, 1, NULL),
+    (69, 1, 49, DATE_SUB(CURDATE(), INTERVAL 22 DAY), DATE_SUB(CURDATE(), INTERVAL 1 DAY), NULL, 1, 1, NULL),
+    (70, 35, 40, DATE_SUB(CURDATE(), INTERVAL 22 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (71, 80, 38, DATE_SUB(CURDATE(), INTERVAL 22 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (72, 9, 47, DATE_SUB(CURDATE(), INTERVAL 21 DAY), DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_SUB(CURDATE(), INTERVAL 5 DAY), 0, 1, 1),
+    (73, 10, 34, DATE_SUB(CURDATE(), INTERVAL 21 DAY), DATE_ADD(CURDATE(), INTERVAL 9 DAY), NULL, 0, 1, NULL),
+    (74, 23, 32, DATE_SUB(CURDATE(), INTERVAL 21 DAY), DATE_ADD(CURDATE(), INTERVAL 9 DAY), NULL, 0, 1, NULL),
+    (75, 28, 30, DATE_SUB(CURDATE(), INTERVAL 21 DAY), DATE_ADD(CURDATE(), INTERVAL 9 DAY), NULL, 0, 1, NULL),
+    (76, 48, 28, DATE_SUB(CURDATE(), INTERVAL 21 DAY), DATE_ADD(CURDATE(), INTERVAL 9 DAY), NULL, 0, 1, NULL),
+    (77, 72, 26, DATE_SUB(CURDATE(), INTERVAL 21 DAY), DATE_ADD(CURDATE(), INTERVAL 9 DAY), NULL, 0, 1, NULL),
+    (78, 86, 24, DATE_SUB(CURDATE(), INTERVAL 21 DAY), DATE_ADD(CURDATE(), INTERVAL 9 DAY), NULL, 0, 1, NULL),
+    (79, 17, 22, DATE_SUB(CURDATE(), INTERVAL 20 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (80, 31, 43, DATE_SUB(CURDATE(), INTERVAL 20 DAY), DATE_SUB(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (81, 64, 20, DATE_SUB(CURDATE(), INTERVAL 20 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (82, 80, 16, DATE_SUB(CURDATE(), INTERVAL 20 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (83, 17, 14, DATE_SUB(CURDATE(), INTERVAL 19 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (84, 25, 41, DATE_SUB(CURDATE(), INTERVAL 19 DAY), DATE_SUB(CURDATE(), INTERVAL 5 DAY), NULL, 0, 1, NULL),
+    (85, 36, 12, DATE_SUB(CURDATE(), INTERVAL 19 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (86, 39, 81, DATE_SUB(CURDATE(), INTERVAL 19 DAY), DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_SUB(CURDATE(), INTERVAL 4 DAY), 0, 1, 1),
+    (87, 53, 10, DATE_SUB(CURDATE(), INTERVAL 19 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (88, 62, 8, DATE_SUB(CURDATE(), INTERVAL 19 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (89, 91, 6, DATE_SUB(CURDATE(), INTERVAL 19 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (90, 47, 4, DATE_SUB(CURDATE(), INTERVAL 18 DAY), DATE_ADD(CURDATE(), INTERVAL 19 DAY), NULL, 1, 1, NULL),
+    (91, 61, 39, DATE_SUB(CURDATE(), INTERVAL 18 DAY), DATE_SUB(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (92, 64, 2, DATE_SUB(CURDATE(), INTERVAL 18 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (93, 70, 88, DATE_SUB(CURDATE(), INTERVAL 18 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (94, 5, 84, DATE_SUB(CURDATE(), INTERVAL 17 DAY), DATE_ADD(CURDATE(), INTERVAL 13 DAY), NULL, 0, 1, NULL),
+    (95, 28, 86, DATE_SUB(CURDATE(), INTERVAL 17 DAY), DATE_ADD(CURDATE(), INTERVAL 13 DAY), NULL, 0, 1, NULL),
+    (96, 41, 82, DATE_SUB(CURDATE(), INTERVAL 17 DAY), DATE_ADD(CURDATE(), INTERVAL 13 DAY), NULL, 0, 1, NULL),
+    (97, 55, 37, DATE_SUB(CURDATE(), INTERVAL 17 DAY), DATE_SUB(CURDATE(), INTERVAL 3 DAY), NULL, 0, 1, NULL),
+    (98, 67, 80, DATE_SUB(CURDATE(), INTERVAL 17 DAY), DATE_ADD(CURDATE(), INTERVAL 13 DAY), NULL, 0, 1, NULL),
+    (99, 69, 81, DATE_SUB(CURDATE(), INTERVAL 17 DAY), DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE_SUB(CURDATE(), INTERVAL 3 DAY), 0, 1, 1),
+    (100, 82, 78, DATE_SUB(CURDATE(), INTERVAL 17 DAY), DATE_ADD(CURDATE(), INTERVAL 13 DAY), NULL, 0, 1, NULL),
+    (101, 83, 76, DATE_SUB(CURDATE(), INTERVAL 17 DAY), DATE_ADD(CURDATE(), INTERVAL 20 DAY), NULL, 1, 1, NULL),
+    (102, 92, 1, DATE_SUB(CURDATE(), INTERVAL 17 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 1, 1, NULL),
+    (103, 64, 74, DATE_SUB(CURDATE(), INTERVAL 16 DAY), DATE_ADD(CURDATE(), INTERVAL 14 DAY), NULL, 0, 1, NULL),
+    (104, 70, 70, DATE_SUB(CURDATE(), INTERVAL 16 DAY), DATE_ADD(CURDATE(), INTERVAL 14 DAY), NULL, 0, 1, NULL),
+    (105, 77, 68, DATE_SUB(CURDATE(), INTERVAL 16 DAY), DATE_ADD(CURDATE(), INTERVAL 14 DAY), NULL, 0, 1, NULL),
+    (106, 91, 35, DATE_SUB(CURDATE(), INTERVAL 16 DAY), DATE_SUB(CURDATE(), INTERVAL 2 DAY), NULL, 0, 1, NULL),
+    (107, 6, 81, DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_SUB(CURDATE(), INTERVAL 1 DAY), DATE_SUB(CURDATE(), INTERVAL 2 DAY), 0, 1, 1),
+    (108, 14, 66, DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_ADD(CURDATE(), INTERVAL 15 DAY), NULL, 0, 1, NULL),
+    (109, 32, 62, DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_ADD(CURDATE(), INTERVAL 15 DAY), NULL, 0, 1, NULL),
+    (110, 60, 60, DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_ADD(CURDATE(), INTERVAL 15 DAY), NULL, 0, 1, NULL),
+    (111, 76, 58, DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_ADD(CURDATE(), INTERVAL 15 DAY), NULL, 0, 1, NULL),
+    (112, 85, 33, DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_SUB(CURDATE(), INTERVAL 1 DAY), NULL, 0, 1, NULL),
+    (113, 88, 56, DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_ADD(CURDATE(), INTERVAL 15 DAY), NULL, 0, 1, NULL),
+    (114, 14, 52, DATE_SUB(CURDATE(), INTERVAL 14 DAY), DATE_ADD(CURDATE(), INTERVAL 16 DAY), NULL, 0, 1, NULL),
+    (115, 28, 31, DATE_SUB(CURDATE(), INTERVAL 14 DAY), CURDATE(), NULL, 0, 1, NULL),
+    (116, 64, 50, DATE_SUB(CURDATE(), INTERVAL 14 DAY), DATE_ADD(CURDATE(), INTERVAL 16 DAY), NULL, 0, 1, NULL),
+    (117, 22, 29, DATE_SUB(CURDATE(), INTERVAL 13 DAY), DATE_ADD(CURDATE(), INTERVAL 1 DAY), NULL, 0, 1, NULL),
+    (118, 36, 81, DATE_SUB(CURDATE(), INTERVAL 13 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), DATE_SUB(CURDATE(), INTERVAL 1 DAY), 1, 1, 1),
+    (119, 38, 48, DATE_SUB(CURDATE(), INTERVAL 13 DAY), DATE_ADD(CURDATE(), INTERVAL 17 DAY), NULL, 0, 1, NULL),
+    (120, 79, 46, DATE_SUB(CURDATE(), INTERVAL 13 DAY), DATE_ADD(CURDATE(), INTERVAL 17 DAY), NULL, 0, 1, NULL),
+    (121, 4, 25, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, 0, 1, NULL),
+    (122, 12, 23, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, 0, 1, NULL),
+    (123, 22, 21, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, 0, 1, NULL),
+    (124, 29, 19, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, 0, 1, NULL),
+    (125, 30, 17, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), CURDATE(), 0, 1, 1),
+    (126, 38, 15, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, 0, 1, NULL),
+    (127, 44, 44, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 18 DAY), NULL, 0, 1, NULL),
+    (128, 48, 13, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, 0, 1, NULL),
+    (129, 58, 11, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, 0, 1, NULL),
+    (130, 82, 7, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, 0, 1, NULL),
+    (131, 89, 5, DATE_SUB(CURDATE(), INTERVAL 12 DAY), DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, 0, 1, NULL),
+    (132, 10, 42, DATE_SUB(CURDATE(), INTERVAL 11 DAY), DATE_ADD(CURDATE(), INTERVAL 19 DAY), NULL, 0, 1, NULL),
+    (133, 28, 40, DATE_SUB(CURDATE(), INTERVAL 11 DAY), DATE_ADD(CURDATE(), INTERVAL 19 DAY), NULL, 0, 1, NULL),
+    (134, 48, 38, DATE_SUB(CURDATE(), INTERVAL 11 DAY), DATE_ADD(CURDATE(), INTERVAL 19 DAY), NULL, 0, 1, NULL),
+    (135, 52, 3, DATE_SUB(CURDATE(), INTERVAL 11 DAY), DATE_ADD(CURDATE(), INTERVAL 3 DAY), NULL, 0, 1, NULL),
+    (136, 66, 83, DATE_SUB(CURDATE(), INTERVAL 11 DAY), DATE_ADD(CURDATE(), INTERVAL 3 DAY), CURDATE(), 0, 1, 1),
+    (137, 84, 34, DATE_SUB(CURDATE(), INTERVAL 11 DAY), DATE_ADD(CURDATE(), INTERVAL 19 DAY), NULL, 0, 1, NULL),
+    (138, 5, 75, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (139, 14, 73, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (140, 24, 67, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (141, 31, 65, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (142, 38, 57, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (143, 52, 55, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (144, 60, 81, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), CURDATE(), 0, 1, 1),
+    (145, 74, 32, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 20 DAY), NULL, 0, 1, NULL),
+    (146, 77, 53, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (147, 84, 51, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (148, 88, 49, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (149, 89, 47, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 0, 1, NULL),
+    (150, 3, 43, DATE_SUB(CURDATE(), INTERVAL 9 DAY), DATE_ADD(CURDATE(), INTERVAL 5 DAY), CURDATE(), 0, 1, 1),
+    (151, 17, 30, DATE_SUB(CURDATE(), INTERVAL 9 DAY), DATE_ADD(CURDATE(), INTERVAL 21 DAY), NULL, 0, 1, NULL),
+    (152, 62, 28, DATE_SUB(CURDATE(), INTERVAL 9 DAY), DATE_ADD(CURDATE(), INTERVAL 21 DAY), NULL, 0, 1, NULL),
+    (153, 76, 26, DATE_SUB(CURDATE(), INTERVAL 9 DAY), DATE_ADD(CURDATE(), INTERVAL 21 DAY), NULL, 0, 1, NULL),
+    (154, 82, 41, DATE_SUB(CURDATE(), INTERVAL 9 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 1, 1, NULL),
+    (155, 89, 24, DATE_SUB(CURDATE(), INTERVAL 9 DAY), DATE_ADD(CURDATE(), INTERVAL 21 DAY), NULL, 0, 1, NULL),
+    (156, 5, 39, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (157, 11, 22, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 22 DAY), NULL, 0, 1, NULL),
+    (158, 14, 37, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (159, 20, 35, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (160, 24, 33, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (161, 34, 31, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (162, 40, 29, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (163, 59, 25, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (164, 72, 23, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (165, 77, 21, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (166, 86, 19, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (167, 90, 17, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), CURDATE(), 0, 1, 1),
+    (168, 92, 15, DATE_SUB(CURDATE(), INTERVAL 8 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, 0, 1, NULL),
+    (169, 4, 20, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 23 DAY), NULL, 0, 1, NULL),
+    (170, 5, 16, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 23 DAY), NULL, 0, 1, NULL),
+    (171, 19, 13, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), NULL, 0, 1, NULL),
+    (172, 24, 14, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 23 DAY), NULL, 0, 1, NULL),
+    (173, 33, 11, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), CURDATE(), 0, 1, 1),
+    (174, 35, 7, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), NULL, 0, 1, NULL),
+    (175, 40, 12, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 23 DAY), NULL, 0, 1, NULL),
+    (176, 82, 10, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 23 DAY), NULL, 0, 1, NULL),
+    (177, 85, 1, DATE_SUB(CURDATE(), INTERVAL 7 DAY), DATE_ADD(CURDATE(), INTERVAL 7 DAY), NULL, 0, 1, NULL),
+    (178, 7, 5, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (179, 17, 3, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (180, 27, 83, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), CURDATE(), 0, 1, 1),
+    (181, 28, 75, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (182, 40, 73, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (183, 41, 8, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_ADD(CURDATE(), INTERVAL 24 DAY), NULL, 0, 1, NULL),
+    (184, 60, 67, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (185, 76, 65, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (186, 77, 57, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (187, 86, 53, DATE_SUB(CURDATE(), INTERVAL 6 DAY), DATE_ADD(CURDATE(), INTERVAL 8 DAY), NULL, 0, 1, NULL),
+    (188, 12, 6, DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 25 DAY), NULL, 0, 1, NULL),
+    (189, 29, 4, DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 25 DAY), NULL, 0, 1, NULL),
+    (190, 35, 2, DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 32 DAY), NULL, 1, 1, NULL),
+    (191, 49, 51, DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 9 DAY), NULL, 0, 1, NULL),
+    (192, 55, 88, DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 25 DAY), NULL, 0, 1, NULL),
+    (193, 63, 49, DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 9 DAY), CURDATE(), 0, 1, 1),
+    (194, 64, 47, DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 9 DAY), NULL, 0, 1, NULL),
+    (195, 72, 86, DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 25 DAY), NULL, 0, 1, NULL),
+    (196, 80, 41, DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 9 DAY), NULL, 0, 1, NULL),
+    (197, 86, 84, DATE_SUB(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 25 DAY), NULL, 0, 1, NULL),
+    (198, 10, 39, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (199, 19, 37, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (200, 28, 35, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (201, 36, 33, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (202, 43, 31, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (203, 57, 81, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), CURDATE(), 0, 1, 1),
+    (204, 62, 29, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (205, 71, 82, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_ADD(CURDATE(), INTERVAL 33 DAY), NULL, 1, 1, NULL),
+    (206, 76, 25, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (207, 88, 23, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_ADD(CURDATE(), INTERVAL 10 DAY), NULL, 0, 1, NULL),
+    (208, 32, 81, DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (209, 64, 21, DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (210, 65, 80, DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE_ADD(CURDATE(), INTERVAL 27 DAY), NULL, 0, 1, NULL),
+    (211, 70, 19, DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (212, 79, 17, DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (213, 80, 15, DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL, 0, 1, NULL),
+    (214, 93, 13, DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), CURDATE(), 0, 1, 1),
+    (215, 12, 11, DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (216, 28, 7, DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (217, 36, 5, DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (218, 47, 81, DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (219, 47, 3, DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (220, 62, 83, DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (221, 76, 75, DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (222, 82, 73, DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (223, 88, 67, DATE_SUB(CURDATE(), INTERVAL 2 DAY), DATE_ADD(CURDATE(), INTERVAL 12 DAY), NULL, 0, 1, NULL),
+    (224, 64, 65, DATE_SUB(CURDATE(), INTERVAL 1 DAY), DATE_ADD(CURDATE(), INTERVAL 13 DAY), NULL, 0, 1, NULL),
+    (225, 70, 57, DATE_SUB(CURDATE(), INTERVAL 1 DAY), DATE_ADD(CURDATE(), INTERVAL 13 DAY), NULL, 0, 1, NULL),
+    (226, 64, 53, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY), NULL, 0, 1, NULL),
+    (227, 64, 51, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY), NULL, 0, 1, NULL),
+    (228, 70, 47, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY), NULL, 0, 1, NULL)
 ON DUPLICATE KEY UPDATE id = id;

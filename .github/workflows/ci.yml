@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Có commit mới trên cùng nhánh thì hủy lượt chạy cũ.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Điều kiện `if` ở mỗi job: PR từ nhánh trong repo đã được sự kiện push kiểm tra
+# trên cùng commit, nên lượt pull_request chỉ chạy cho PR từ fork.
+
+jobs:
+  php-lint:
+    name: Cú pháp PHP
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          coverage: none
+
+      # Kiểm tra hết các tệp rồi mới báo lỗi, để thấy mọi tệp sai trong một lượt.
+      - name: php -l toàn bộ final-api
+        shell: bash
+        run: |
+          failed=0
+          while IFS= read -r -d '' file; do
+            php -l "$file" || failed=1
+          done < <(find final-api -name '*.php' -print0)
+          exit "$failed"
+
+  api-tests:
+    name: Kiểm thử API
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Ho_Chi_Minh
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_PORT: 3306
+      TEST_DB_USER: root
+      TEST_DB_PASSWORD: ''
+      MYSQL_BIN: mysql
+      PHP_BIN: php
+    services:
+      # Cùng dòng MariaDB 10.4 với XAMPP của nhóm. CSDL tạm, bị xóa khi job kết thúc.
+      db:
+        image: mariadb:10.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 1
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: pdo_mysql, mbstring, fileinfo, openssl
+          coverage: none
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      # API dùng giờ Việt Nam; CSDL phải cùng múi giờ để CURDATE() không lệch ngày.
+      - name: Đặt múi giờ CSDL
+        run: mysql -h 127.0.0.1 -P 3306 -u root -e "SET GLOBAL time_zone = '+07:00'; SELECT VERSION();"
+
+      - name: Chạy kiểm thử API
+        run: node tests/api/run.mjs
+
+  frontend-build:
+    name: Build frontend
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: final-frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: final-frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
