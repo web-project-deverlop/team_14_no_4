@@ -199,7 +199,9 @@ export async function raceAgainstLock({ lockSql, beforeCommit, requests, waiters
     // Nếu ứng dụng không hề chờ khóa thì request tự xong; assertion phía sau sẽ phán xét.
     while (!settled && countLockWaits() < waiters) {
       if (Date.now() > deadline) throw new Error('Request không chờ khóa như mong đợi sau 15 giây.');
-      await sleep(50);
+      // InnoDB chỉ làm mới INNODB_TRX khi bảng này không bị đọc trong 0,1 giây;
+      // hỏi dồn dập hơn thì luôn nhận dữ liệu cũ.
+      await sleep(250);
     }
     await session.run(beforeCommit ? `${beforeCommit}; COMMIT` : 'COMMIT');
     return await pending;
