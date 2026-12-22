@@ -37,8 +37,8 @@
               <div v-if="fieldErrors.type" class="field-error" role="alert">
                 {{ fieldErrors.type }}
               </div>
-              <div class="ctl-row radio-group" :class="{ 'has-error-group': Boolean(fieldErrors.type) }">
-                <label class="radio-option">
+              <div class="ctl-row">
+                <label class="opt">
                   <input
                     v-model="form.type"
                     type="radio"
@@ -46,9 +46,9 @@
                     value="1"
                     :disabled="submitting"
                   />
-                  <span>Giáo viên</span>
+                  Giáo viên
                 </label>
-                <label class="radio-option">
+                <label class="opt">
                   <input
                     v-model="form.type"
                     type="radio"
@@ -56,7 +56,7 @@
                     value="2"
                     :disabled="submitting"
                   />
-                  <span>Sinh viên</span>
+                  Sinh viên
                 </label>
               </div>
             </div>
@@ -129,7 +129,7 @@
                 id="user-description"
                 v-model="form.description"
                 name="description"
-                rows="4"
+                rows="5"
                 :class="{ 'has-error': Boolean(fieldErrors.description) }"
                 :disabled="submitting"
               ></textarea>
@@ -145,7 +145,6 @@
               </div>
               <input
                 id="user-avatar"
-                ref="fileInputRef"
                 type="file"
                 name="avatar"
                 accept=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif"
@@ -168,10 +167,10 @@
             <button type="submit" class="btn pri" :disabled="submitting">
               {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
             </button>
-            <router-link to="/admin/users" class="btn">
-              Quay lại danh sách
-            </router-link>
           </div>
+          <p class="center">
+            <router-link to="/admin/users">Quay lại danh sách</router-link>
+          </p>
         </form>
       </template>
 
@@ -194,14 +193,30 @@
         </div>
 
         <div class="fr">
-          <label for="confirm-user-type">Phân loại</label>
+          <label>Phân loại</label>
           <div class="ctl">
-            <input
-              id="confirm-user-type"
-              type="text"
-              :value="formatUserType(confirmedData.type)"
-              readonly
-            />
+            <div class="ctl-row">
+              <label class="opt">
+                <input
+                  type="radio"
+                  name="confirm-user-type"
+                  value="1"
+                  :checked="Number(confirmedData.type) === 1"
+                  disabled
+                />
+                Giáo viên
+              </label>
+              <label class="opt">
+                <input
+                  type="radio"
+                  name="confirm-user-type"
+                  value="2"
+                  :checked="Number(confirmedData.type) === 2"
+                  disabled
+                />
+                Sinh viên
+              </label>
+            </div>
           </div>
         </div>
 
@@ -234,7 +249,7 @@
           <div class="ctl">
             <input
               id="confirm-user-password"
-              type="text"
+              type="password"
               value="********"
               readonly
             />
@@ -246,7 +261,7 @@
           <div class="ctl">
             <textarea
               id="confirm-user-description"
-              rows="4"
+              rows="5"
               :value="confirmedData.description"
               readonly
             ></textarea>
@@ -270,7 +285,7 @@
         <div class="btns">
           <button
             type="button"
-            class="btn"
+            class="btn pri"
             :disabled="submitting"
             @click="goBackToInput"
           >
@@ -289,94 +304,10 @@
 
       <!-- Step 3: Complete -->
       <template v-else>
-        <div class="alert alert-success" role="status">
-          {{ successMessage }}
-        </div>
-
-        <div class="fr">
-          <label for="done-user-name">Họ và tên</label>
-          <div class="ctl">
-            <input
-              id="done-user-name"
-              type="text"
-              :value="createdUser.name"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-user-type">Phân loại</label>
-          <div class="ctl">
-            <input
-              id="done-user-type"
-              type="text"
-              :value="formatUserType(createdUser.type)"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-user-code">Mã người dùng</label>
-          <div class="ctl">
-            <input
-              id="done-user-code"
-              type="text"
-              :value="createdUser.user_code"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-user-email">Email</label>
-          <div class="ctl">
-            <input
-              id="done-user-email"
-              type="text"
-              :value="createdUser.email"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-user-description">Mô tả chi tiết</label>
-          <div class="ctl">
-            <textarea
-              id="done-user-description"
-              rows="4"
-              :value="createdUser.description"
-              readonly
-            ></textarea>
-          </div>
-        </div>
-
-        <div v-if="createdAvatarSrc" class="fr">
-          <label>Avatar</label>
-          <div class="ctl">
-            <div class="avatar-preview-wrap">
-              <img
-                :src="createdAvatarSrc"
-                alt="Avatar người dùng"
-                class="avatar-preview-img"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="btns">
-          <router-link to="/admin" class="btn pri">
-            Trở về trang chủ
-          </router-link>
-          <router-link to="/admin/users" class="btn">
-            Xem danh sách người dùng
-          </router-link>
-          <button type="button" class="btn" @click="handleReset">
-            Đăng ký thêm
-          </button>
-        </div>
+        <p class="msg" role="status">{{ successMessage }}</p>
+        <p class="center">
+          <router-link to="/admin">Trở về trang chủ</router-link>
+        </p>
       </template>
     </section>
   </main>
@@ -387,7 +318,7 @@ import { onBeforeUnmount, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import StepHeader from '../../components/StepHeader.vue';
-import { API_ORIGIN, apiRequest, apiUpload } from '../../services/api';
+import { apiRequest, apiUpload } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
 const router = useRouter();
@@ -397,10 +328,8 @@ const submitting = ref(false);
 const generalError = ref('');
 const successMessage = ref('Bạn đã đăng ký thành công người dùng.');
 
-const fileInputRef = ref(null);
 const selectedFile = ref(null);
 const avatarPreviewUrl = ref('');
-const createdAvatarSrc = ref('');
 
 const form = reactive({
   name: '',
@@ -418,15 +347,6 @@ const confirmedData = reactive({
   email: '',
   password: '',
   description: '',
-});
-
-const createdUser = reactive({
-  name: '',
-  type: '',
-  user_code: '',
-  email: '',
-  description: '',
-  avatar: '',
 });
 
 const fieldErrors = reactive({
@@ -461,18 +381,6 @@ function revokePreviewUrl() {
     URL.revokeObjectURL(avatarPreviewUrl.value);
     avatarPreviewUrl.value = '';
   }
-}
-
-function resolveAvatarUrl(avatar) {
-  const raw = String(avatar || '').trim();
-  if (!raw) return '';
-  if (/^(https?:\/\/|data:)/i.test(raw)) return raw;
-  if (raw.startsWith('/')) return `${API_ORIGIN}${raw}`;
-  return `${API_ORIGIN}/web/avatar/${raw}`;
-}
-
-function formatUserType(type) {
-  return Number(type) === 1 ? 'Giáo viên' : 'Sinh viên';
 }
 
 function handleFileChange(event) {
@@ -674,19 +582,6 @@ async function handleCreate() {
       csrfToken: authStore.csrfToken,
     });
 
-    const saved = res?.data ?? {};
-    createdUser.name = saved.name ?? confirmedData.name;
-    createdUser.type =
-      saved.type !== undefined && saved.type !== null
-        ? String(saved.type)
-        : confirmedData.type;
-    createdUser.user_code = saved.user_code ?? confirmedData.user_code;
-    createdUser.email = saved.email ?? confirmedData.email;
-    createdUser.description = saved.description ?? confirmedData.description;
-    createdUser.avatar = saved.avatar ?? filename;
-
-    createdAvatarSrc.value =
-      avatarPreviewUrl.value || resolveAvatarUrl(createdUser.avatar);
     successMessage.value =
       res?.message || 'Bạn đã đăng ký thành công người dùng.';
     currentStep.value = 3;
@@ -709,66 +604,12 @@ async function handleCreate() {
   }
 }
 
-function handleReset() {
-  clearErrors();
-  revokePreviewUrl();
-  selectedFile.value = null;
-  createdAvatarSrc.value = '';
-  if (fileInputRef.value) {
-    fileInputRef.value.value = '';
-  }
-
-  form.name = '';
-  form.type = '';
-  form.user_code = '';
-  form.email = '';
-  form.password = '';
-  form.description = '';
-
-  confirmedData.name = '';
-  confirmedData.type = '';
-  confirmedData.user_code = '';
-  confirmedData.email = '';
-  confirmedData.password = '';
-  confirmedData.description = '';
-
-  createdUser.name = '';
-  createdUser.type = '';
-  createdUser.user_code = '';
-  createdUser.email = '';
-  createdUser.description = '';
-  createdUser.avatar = '';
-
-  successMessage.value = 'Bạn đã đăng ký thành công người dùng.';
-  currentStep.value = 1;
-}
-
 onBeforeUnmount(() => {
   revokePreviewUrl();
 });
 </script>
 
 <style scoped>
-.radio-group {
-  min-height: 32px;
-  gap: 18px;
-}
-
-.radio-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.radio-option input[type="radio"] {
-  margin: 0;
-  cursor: pointer;
-}
-
 .avatar-preview-wrap {
   display: inline-flex;
   align-items: center;

@@ -27,6 +27,7 @@ class LoanController
         $items = $this->model->searchActiveReadersForLoan($q, $today, $limit);
         json_response(true, 'Tải danh sách bạn đọc thành công.', [
             'items' => $items,
+            'today' => $today,
         ], 200);
     }
 
@@ -88,7 +89,7 @@ class LoanController
         $rawUserId = $body['user_id'] ?? null;
         if ((!is_int($rawUserId) && !is_string($rawUserId))
             || filter_var($rawUserId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
-            $errors['user_id'] = 'Vui lòng chọn bạn đọc hợp lệ.';
+            $errors['user_id'] = 'Hãy chọn bạn đọc.';
             $userId = 0;
         } else {
             $userId = (int) $rawUserId;
@@ -97,19 +98,20 @@ class LoanController
         $rawBookId = $body['book_id'] ?? null;
         if ((!is_int($rawBookId) && !is_string($rawBookId))
             || filter_var($rawBookId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
-            $errors['book_id'] = 'Vui lòng chọn sách hợp lệ.';
+            $errors['book_id'] = 'Hãy chọn sách.';
             $bookId = 0;
         } else {
             $bookId = (int) $rawBookId;
         }
 
         $returnPlanDate = null;
-        if (array_key_exists('return_plan_date', $body) && $body['return_plan_date'] !== null) {
-            if (!is_string($body['return_plan_date'])) {
-                $errors['return_plan_date'] = 'Ngày hẹn trả phải là chuỗi định dạng YYYY-MM-DD.';
-            } else {
-                $returnPlanDate = $body['return_plan_date'];
-            }
+        $rawReturnPlanDate = $body['return_plan_date'] ?? null;
+        if ($rawReturnPlanDate === null || (is_string($rawReturnPlanDate) && trim($rawReturnPlanDate) === '')) {
+            $errors['return_plan_date'] = 'Hãy chọn hạn trả.';
+        } elseif (!is_string($rawReturnPlanDate)) {
+            $errors['return_plan_date'] = 'Ngày hẹn trả phải là chuỗi định dạng YYYY-MM-DD.';
+        } else {
+            $returnPlanDate = $rawReturnPlanDate;
         }
 
         $description = '';

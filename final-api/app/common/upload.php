@@ -68,6 +68,67 @@ function upload_delete_file(string $target, ?string $filename): void
 }
 
 /**
+ * Return the filenames uploaded by the current session that are not attached to a record yet.
+ */
+function upload_pending_files(string $target): array
+{
+    $files = $_SESSION['pending_uploads'][$target] ?? [];
+    return is_array($files) ? array_values(array_filter($files, 'is_string')) : [];
+}
+
+/**
+ * Remember a newly stored file as a pending upload of the current session.
+ */
+function upload_mark_pending(string $target, string $filename): void
+{
+    $files = upload_pending_files($target);
+    $files[] = $filename;
+
+    while (count($files) > 10) {
+        $evicted = array_shift($files);
+        // Avatars leave this list once attached, so an evicted avatar is an orphan.
+        // Covers are attached without being consumed, so their files must be kept.
+        if ($target === 'avatar') {
+            upload_delete_file($target, $evicted);
+        }
+    }
+
+    $_SESSION['pending_uploads'][$target] = $files;
+}
+
+/**
+ * Check that a file exists and was uploaded, but not attached yet, by the current session.
+ */
+function upload_is_pending(string $target, string $filename): bool
+{
+    return in_array($filename, upload_pending_files($target), true)
+        && upload_file_exists($target, $filename);
+}
+
+/**
+ * Forget a pending upload once it has been attached to a record.
+ */
+function upload_consume_pending(string $target, string $filename): void
+{
+    $_SESSION['pending_uploads'][$target] = array_values(array_filter(
+        upload_pending_files($target),
+        static fn (string $file): bool => $file !== $filename
+    ));
+}
+
+/**
+ * Delete an unused upload, but only when it is pending in the current session.
+ */
+function upload_discard_pending(string $target, string $filename): void
+{
+    if (!upload_is_pending($target, $filename)) {
+        return;
+    }
+    upload_delete_file($target, $filename);
+    upload_consume_pending($target, $filename);
+}
+
+/**
  * Validate an uploaded image file for avatar or book cover, and optionally persist it to disk.
  */
 function upload_validate_and_store(array $file, string $target, bool $dryRun = false): array

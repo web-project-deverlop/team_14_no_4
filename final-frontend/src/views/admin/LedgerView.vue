@@ -3,7 +3,7 @@
 
   <main class="page-stage">
     <section class="blk">
-      <h3>SỔ MƯỢN TRẢ</h3>
+      <h3>SỔ CÁI MƯỢN – TRẢ</h3>
 
       <div v-if="actionSuccess" class="alert alert-success" role="status">
         {{ actionSuccess }}
@@ -11,28 +11,6 @@
 
       <div v-if="generalError" class="alert alert-error" role="alert">
         {{ generalError }}
-      </div>
-
-      <!-- Overdue quick filter pills -->
-      <div class="overdue-bar" role="group" aria-label="Lọc nhanh nhóm quá hạn">
-        <span class="overdue-bar-label">
-          Nhóm quá hạn (tổng {{ overdueCounts.total_overdue }}):
-        </span>
-        <button
-          v-for="pill in overduePills"
-          :key="pill.value || 'all'"
-          type="button"
-          class="overdue-pill"
-          :class="{
-            active: appliedFilters.overdue_group === pill.value,
-            danger: pill.value !== '' && pill.count > 0,
-          }"
-          :disabled="loading"
-          @click="handleOverdueGroupClick(pill.value)"
-        >
-          <span>{{ pill.label }}</span>
-          <span class="pill-cnt">{{ pill.count }}</span>
-        </button>
       </div>
 
       <form novalidate @submit.prevent="handleSearch">
@@ -48,7 +26,7 @@
               type="text"
               name="book"
               maxlength="100"
-              placeholder="Tên sách hoặc mã ISBN"
+              placeholder="Tên sách hoặc ISBN"
               :class="{ 'has-error': Boolean(fieldErrors.book) }"
               :disabled="loading"
             />
@@ -67,7 +45,7 @@
               type="text"
               name="reader"
               maxlength="100"
-              placeholder="Mã bạn đọc hoặc họ tên"
+              placeholder="Mã, tên hoặc email"
               :class="{ 'has-error': Boolean(fieldErrors.reader) }"
               :disabled="loading"
             />
@@ -75,31 +53,35 @@
         </div>
 
         <div class="fr">
-          <label for="ledger-status">Trạng thái</label>
+          <label id="ledger-status-label">Tình trạng</label>
           <div class="ctl">
             <div v-if="fieldErrors.status" class="field-error" role="alert">
               {{ fieldErrors.status }}
             </div>
-            <select
-              id="ledger-status"
-              v-model="form.status"
-              name="status"
-              :class="{ 'has-error': Boolean(fieldErrors.status) }"
-              :disabled="loading"
-              @change="handleStatusSelectChange"
-            >
-              <option value="active">Đang mượn &amp; Quá hạn</option>
-              <option value="borrowing">Đang mượn đúng hạn</option>
-              <option value="overdue">Quá hạn</option>
-              <option value="returned">Đã trả đúng hạn</option>
-              <option value="returned_late">Đã trả muộn</option>
-              <option value="all">Tất cả</option>
-            </select>
+            <div class="ctl-row" role="group" aria-labelledby="ledger-status-label">
+              <label
+                v-for="option in STATUS_OPTIONS"
+                :key="option.value"
+                class="checkbox-inline"
+                :for="`ledger-status-${option.value}`"
+              >
+                <input
+                  :id="`ledger-status-${option.value}`"
+                  v-model="form.statuses"
+                  type="checkbox"
+                  name="status"
+                  :value="option.value"
+                  :disabled="loading"
+                  @change="handleStatusChange"
+                />
+                <span>{{ option.label }}</span>
+              </label>
+            </div>
           </div>
         </div>
 
         <div class="fr">
-          <label for="ledger-overdue-group">Nhóm quá hạn</label>
+          <label for="ledger-overdue-group">Số ngày quá hạn</label>
           <div class="ctl">
             <div
               v-if="fieldErrors.overdue_group"
@@ -113,13 +95,13 @@
               v-model="form.overdue_group"
               name="overdue_group"
               :class="{ 'has-error': Boolean(fieldErrors.overdue_group) }"
-              :disabled="loading"
+              :disabled="loading || !form.statuses.includes('overdue')"
             >
-              <option value="">Tất cả</option>
-              <option value="1-3">Quá hạn 1–3 ngày ({{ overdueCounts['1-3'] }})</option>
-              <option value="4-7">Quá hạn 4–7 ngày ({{ overdueCounts['4-7'] }})</option>
-              <option value="8-14">Quá hạn 8–14 ngày ({{ overdueCounts['8-14'] }})</option>
-              <option value=">14">Quá hạn &gt;14 ngày ({{ overdueCounts['>14'] }})</option>
+              <option value="">-- Tất cả --</option>
+              <option value="1-3">1–3 ngày</option>
+              <option value="4-7">4–7 ngày</option>
+              <option value="8-14">8–14 ngày</option>
+              <option value=">14">Trên 14 ngày</option>
             </select>
           </div>
         </div>
@@ -162,6 +144,7 @@
           <button type="submit" class="btn pri" :disabled="loading">
             {{ loading ? 'Đang tìm...' : 'Tìm kiếm' }}
           </button>
+          <router-link to="/admin/loans/create" class="btn">Mượn sách</router-link>
           <button
             type="button"
             class="btn"
@@ -175,28 +158,28 @@
       </form>
 
       <div class="cnt-row">
-        <p class="count">Tổng số phiếu phù hợp: {{ pagination.total }}</p>
+        <p class="count">Số phiếu tìm thấy: {{ pagination.total }}</p>
       </div>
 
       <div class="table-wrap">
         <table class="lst">
           <thead>
             <tr>
-              <th class="nw">Phiếu</th>
+              <th class="nw">STT</th>
               <th>Sách</th>
               <th>Bạn đọc</th>
               <th class="nw">Ngày mượn</th>
               <th class="nw">Hạn trả</th>
-              <th class="nw">Ngày trả thực tế</th>
+              <th class="nw">Ngày trả</th>
               <th class="num nw">Gia hạn</th>
-              <th class="nw">Trạng thái</th>
+              <th class="nw">Tình trạng</th>
               <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="loading">
               <td colspan="9" class="empty-cell">
-                Đang tải dữ liệu sổ mượn trả...
+                Đang tải dữ liệu sổ cái...
               </td>
             </tr>
             <tr v-else-if="items.length === 0">
@@ -204,27 +187,24 @@
                 Không có phiếu mượn nào phù hợp điều kiện lọc.
               </td>
             </tr>
-            <tr v-for="item in items" v-else :key="item.id">
-              <td class="nw">#{{ item.id }}</td>
+            <tr v-for="(item, index) in items" v-else :key="item.id">
+              <td class="nw">
+                {{ (pagination.page - 1) * pagination.per_page + index + 1 }}
+              </td>
               <td>
                 <div>{{ item.book_name }}</div>
                 <div v-if="item.book_isbn" class="cell-sub">
-                  ISBN: {{ item.book_isbn }}
+                  ISBN {{ item.book_isbn }}
                 </div>
               </td>
-              <td>
-                <div>{{ item.user_display }}</div>
-                <div class="cell-sub">{{ item.user_type_label }}</div>
-              </td>
+              <td>{{ item.user_display }}</td>
               <td class="nw">{{ item.borrowed_date }}</td>
               <td class="nw">{{ item.return_plan_date }}</td>
               <td class="nw">{{ item.return_actual_date || '—' }}</td>
-              <td class="num nw">
-                {{ item.renew_count }} / {{ item.max_renew }}
-              </td>
+              <td class="num nw">{{ item.renew_count }}</td>
               <td class="nw">
                 <span :class="statusTagClass(item)">
-                  {{ statusTagText(item) }}
+                  {{ item.status_label }}
                 </span>
               </td>
               <td class="act">
@@ -235,17 +215,13 @@
                     :disabled="loading || actionLoading"
                     @click="openReturnDialog(item)"
                   >
-                    Trả sách
+                    Trả
                   </button>
                   <button
+                    v-if="item.can_renew"
                     type="button"
                     class="btn"
-                    :disabled="!item.can_renew || loading || actionLoading"
-                    :title="
-                      !item.can_renew
-                        ? item.renew_block_reason || 'Không thể gia hạn'
-                        : 'Gia hạn phiếu mượn'
-                    "
+                    :disabled="loading || actionLoading"
                     @click="openRenewDialog(item)"
                   >
                     Gia hạn
@@ -282,7 +258,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
@@ -293,14 +269,19 @@ import { authStore } from '../../stores/auth';
 const route = useRoute();
 const router = useRouter();
 
-const ALLOWED_STATUSES = [
-  'active',
-  'borrowing',
-  'overdue',
-  'returned',
-  'returned_late',
-  'all',
+const STATUS_OPTIONS = [
+  { value: 'borrowing', label: 'Đang mượn' },
+  { value: 'overdue', label: 'Quá hạn' },
+  { value: 'returned', label: 'Đã trả' },
 ];
+const ALL_STATUSES = STATUS_OPTIONS.map((option) => option.value);
+const DEFAULT_STATUSES = ['borrowing', 'overdue'];
+// Giá trị gộp / giá trị cũ vẫn có thể nằm trong liên kết tới Sổ cái.
+const STATUS_ALIASES = {
+  active: DEFAULT_STATUSES,
+  all: ALL_STATUSES,
+  returned_late: ['returned'],
+};
 const ALLOWED_OVERDUE_GROUPS = ['', '1-3', '4-7', '8-14', '>14'];
 
 function readQueryString(value) {
@@ -308,6 +289,15 @@ function readQueryString(value) {
     return typeof value[0] === 'string' ? value[0] : '';
   }
   return typeof value === 'string' ? value : '';
+}
+
+function parseStatuses(rawValue) {
+  const selected = rawValue
+    .split(',')
+    .map((part) => part.trim())
+    .flatMap((part) => STATUS_ALIASES[part] ?? [part]);
+  const statuses = ALL_STATUSES.filter((value) => selected.includes(value));
+  return statuses.length > 0 ? statuses : [...DEFAULT_STATUSES];
 }
 
 function isValidCalendarDate(value) {
@@ -332,7 +322,7 @@ const generalError = ref('');
 const actionSuccess = ref('');
 
 const form = reactive({
-  status: 'active',
+  statuses: [...DEFAULT_STATUSES],
   overdue_group: '',
   book: '',
   reader: '',
@@ -341,7 +331,7 @@ const form = reactive({
 });
 
 const appliedFilters = reactive({
-  status: 'active',
+  statuses: [...DEFAULT_STATUSES],
   overdue_group: '',
   book: '',
   reader: '',
@@ -366,14 +356,6 @@ const pagination = reactive({
   total_pages: 1,
 });
 
-const overdueCounts = reactive({
-  '1-3': 0,
-  '4-7': 0,
-  '8-14': 0,
-  '>14': 0,
-  total_overdue: 0,
-});
-
 const confirmDialog = reactive({
   open: false,
   action: '',
@@ -382,14 +364,6 @@ const confirmDialog = reactive({
   message: '',
   confirmText: 'Xác nhận',
 });
-
-const overduePills = computed(() => [
-  { value: '', label: 'Tất cả', count: overdueCounts.total_overdue },
-  { value: '1-3', label: '1–3 ngày', count: overdueCounts['1-3'] },
-  { value: '4-7', label: '4–7 ngày', count: overdueCounts['4-7'] },
-  { value: '8-14', label: '8–14 ngày', count: overdueCounts['8-14'] },
-  { value: '>14', label: '>14 ngày', count: overdueCounts['>14'] },
-]);
 
 function statusTagClass(item) {
   switch (item?.status_code) {
@@ -401,16 +375,8 @@ function statusTagClass(item) {
       return 'tg mot';
     case 'returned':
     default:
-      return 'tg huy';
+      return 'tg ok';
   }
-}
-
-function statusTagText(item) {
-  if (item?.status_code === 'overdue') {
-    const days = Number(item.overdue_days ?? item.days_diff ?? 0);
-    return `Quá ${days} ngày`;
-  }
-  return item?.status_label || 'Đã trả';
 }
 
 function clearErrors() {
@@ -453,11 +419,13 @@ async function ensureCsrfToken() {
 }
 
 function applyStateFromRouteQuery(queryObj) {
-  const rawStatus = readQueryString(queryObj.status).trim();
-  const nextStatus = ALLOWED_STATUSES.includes(rawStatus) ? rawStatus : 'active';
+  const nextStatuses = parseStatuses(readQueryString(queryObj.status));
 
   const rawGroup = readQueryString(queryObj.overdue_group).trim();
-  const nextGroup = ALLOWED_OVERDUE_GROUPS.includes(rawGroup) ? rawGroup : '';
+  const nextGroup =
+    nextStatuses.includes('overdue') && ALLOWED_OVERDUE_GROUPS.includes(rawGroup)
+      ? rawGroup
+      : '';
 
   const nextBook = readQueryString(queryObj.book);
   const nextReader = readQueryString(queryObj.reader);
@@ -470,14 +438,14 @@ function applyStateFromRouteQuery(queryObj) {
   const nextPage =
     Number.isInteger(nextPageRaw) && nextPageRaw >= 1 ? nextPageRaw : 1;
 
-  form.status = nextStatus;
+  form.statuses = [...nextStatuses];
   form.overdue_group = nextGroup;
   form.book = nextBook;
   form.reader = nextReader;
   form.from_date = nextFromDate;
   form.to_date = nextToDate;
 
-  appliedFilters.status = nextStatus;
+  appliedFilters.statuses = nextStatuses;
   appliedFilters.overdue_group = nextGroup;
   appliedFilters.book = nextBook.trim();
   appliedFilters.reader = nextReader.trim();
@@ -493,10 +461,6 @@ function validateFilters(filtersObj) {
   let valid = true;
   const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
-  if (!ALLOWED_STATUSES.includes(filtersObj.status)) {
-    fieldErrors.status = 'Trạng thái lọc không hợp lệ.';
-    valid = false;
-  }
   if (!ALLOWED_OVERDUE_GROUPS.includes(filtersObj.overdue_group)) {
     fieldErrors.overdue_group = 'Nhóm quá hạn không hợp lệ.';
     valid = false;
@@ -534,7 +498,7 @@ function validateFilters(filtersObj) {
     filtersObj.from_date > filtersObj.to_date
   ) {
     fieldErrors.to_date =
-      'Ngày mượn đến phải lớn hơn hoặc bằng ngày mượn từ.';
+      'Ngày mượn từ phải trước hoặc bằng ngày mượn đến.';
     valid = false;
   }
 
@@ -550,7 +514,7 @@ async function syncUrlQuery() {
     return;
   }
   const query = {
-    status: appliedFilters.status,
+    status: appliedFilters.statuses.join(','),
     page: String(pagination.page),
     per_page: String(pagination.per_page),
   };
@@ -594,7 +558,7 @@ async function fetchLedger({ preserveMessages = false } = {}) {
   loading.value = true;
 
   const query = {
-    status: appliedFilters.status,
+    status: appliedFilters.statuses.join(','),
     overdue_group: appliedFilters.overdue_group,
     book: appliedFilters.book,
     reader: appliedFilters.reader,
@@ -622,15 +586,6 @@ async function fetchLedger({ preserveMessages = false } = {}) {
       pagination.per_page = Number(data.pagination.per_page) || 10;
       pagination.total = Number(data.pagination.total) || 0;
       pagination.total_pages = Number(data.pagination.total_pages) || 1;
-    }
-
-    if (data.overdue_counts && typeof data.overdue_counts === 'object') {
-      overdueCounts['1-3'] = Number(data.overdue_counts['1-3']) || 0;
-      overdueCounts['4-7'] = Number(data.overdue_counts['4-7']) || 0;
-      overdueCounts['8-14'] = Number(data.overdue_counts['8-14']) || 0;
-      overdueCounts['>14'] = Number(data.overdue_counts['>14']) || 0;
-      overdueCounts.total_overdue =
-        Number(data.overdue_counts.total_overdue) || 0;
     }
 
     await syncUrlQuery();
@@ -662,7 +617,7 @@ async function fetchLedger({ preserveMessages = false } = {}) {
     }
     if (!hasFieldError) {
       generalError.value =
-        err?.message || 'Không thể tải dữ liệu sổ mượn trả.';
+        err?.message || 'Không thể tải dữ liệu sổ cái.';
     }
   } finally {
     if (!isUnmounted && requestId === activeRequestId) {
@@ -671,39 +626,23 @@ async function fetchLedger({ preserveMessages = false } = {}) {
   }
 }
 
-function handleStatusSelectChange() {
-  if (
-    form.status === 'borrowing' ||
-    form.status === 'returned' ||
-    form.status === 'returned_late'
-  ) {
+function handleStatusChange() {
+  if (!form.statuses.includes('overdue')) {
     form.overdue_group = '';
   }
-}
-
-function handleOverdueGroupClick(groupValue) {
-  if (loading.value) return;
-  form.overdue_group = groupValue;
-  appliedFilters.overdue_group = groupValue;
-
-  if (
-    groupValue !== '' &&
-    !['active', 'overdue', 'all'].includes(appliedFilters.status)
-  ) {
-    form.status = 'overdue';
-    appliedFilters.status = 'overdue';
-  }
-
-  pagination.page = 1;
-  fetchLedger();
 }
 
 function handleSearch() {
   clearErrors();
   actionSuccess.value = '';
 
+  // Bỏ chọn hết tình trạng = không lọc theo tình trạng.
+  if (form.statuses.length === 0) {
+    form.statuses = [...ALL_STATUSES];
+  }
+
   const nextFilters = {
-    status: form.status,
+    statuses: ALL_STATUSES.filter((value) => form.statuses.includes(value)),
     overdue_group: form.overdue_group,
     book: form.book.trim(),
     reader: form.reader.trim(),
@@ -715,7 +654,7 @@ function handleSearch() {
     return;
   }
 
-  appliedFilters.status = nextFilters.status;
+  appliedFilters.statuses = nextFilters.statuses;
   appliedFilters.overdue_group = nextFilters.overdue_group;
   appliedFilters.book = nextFilters.book;
   appliedFilters.reader = nextFilters.reader;
@@ -727,14 +666,14 @@ function handleSearch() {
 
 function handleReset() {
   actionSuccess.value = '';
-  form.status = 'active';
+  form.statuses = [...DEFAULT_STATUSES];
   form.overdue_group = '';
   form.book = '';
   form.reader = '';
   form.from_date = '';
   form.to_date = '';
 
-  appliedFilters.status = 'active';
+  appliedFilters.statuses = [...DEFAULT_STATUSES];
   appliedFilters.overdue_group = '';
   appliedFilters.book = '';
   appliedFilters.reader = '';
@@ -759,8 +698,11 @@ function openReturnDialog(item) {
   confirmDialog.action = 'return';
   confirmDialog.targetItem = item;
   confirmDialog.title = 'Xác nhận trả sách';
-  confirmDialog.message = `Xác nhận bạn đọc ${item.user_display} đã trả sách "${item.book_name}" (phiếu #${item.id})?`;
-  confirmDialog.confirmText = 'Xác nhận trả sách';
+  confirmDialog.message = `Xác nhận bạn đọc ${item.user_name} trả sách ${item.book_name}?`;
+  if (item.overdue_days > 0) {
+    confirmDialog.message += `\nTrả muộn ${item.overdue_days} ngày`;
+  }
+  confirmDialog.confirmText = 'Trả';
   confirmDialog.open = true;
 }
 
@@ -776,8 +718,8 @@ function openRenewDialog(item) {
   confirmDialog.action = 'renew';
   confirmDialog.targetItem = item;
   confirmDialog.title = 'Xác nhận gia hạn phiếu mượn';
-  confirmDialog.message = `Gia hạn phiếu #${item.id} — sách "${item.book_name}" cho bạn đọc ${item.user_display} (hạn hiện tại: ${item.return_plan_date})?`;
-  confirmDialog.confirmText = 'Xác nhận gia hạn';
+  confirmDialog.message = `Gia hạn sách ${item.book_name} đến ${item.new_return_plan_date}?`;
+  confirmDialog.confirmText = 'Gia hạn';
   confirmDialog.open = true;
 }
 
@@ -827,7 +769,13 @@ async function handleDialogConfirm() {
     confirmDialog.action = '';
     confirmDialog.targetItem = null;
 
-    await fetchLedger({ preserveMessages: true });
+    // Cập nhật tại chỗ để thủ thư thấy tình trạng mới của dòng vừa thao tác.
+    const rowIndex = items.value.findIndex((item) => item.id === target.id);
+    if (updatedTx && rowIndex !== -1) {
+      items.value[rowIndex] = updatedTx;
+    } else {
+      await fetchLedger({ preserveMessages: true });
+    }
   } catch (err) {
     if (isUnmounted) return;
     confirmDialog.open = false;
@@ -839,7 +787,7 @@ async function handleDialogConfirm() {
     }
 
     const status = err?.code ?? err?.status;
-    if (status === 409) {
+    if (status === 409 || status === 422) {
       generalError.value =
         err?.message || 'Trạng thái phiếu mượn đã thay đổi trước đó.';
       await fetchLedger({ preserveMessages: true });
@@ -883,78 +831,18 @@ watch(
 </script>
 
 <style scoped>
-.overdue-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  margin: 0 0 16px;
-  background: var(--sky-xl);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.overdue-bar-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--sky-d);
-  margin-right: 4px;
-}
-
-.overdue-pill {
+.checkbox-inline {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--ink);
-  font: 12px "Segoe UI", Arial, sans-serif;
+  font-size: 13px;
   cursor: pointer;
 }
 
-.overdue-pill:hover:not(:disabled) {
-  background: var(--sky-l);
-  border-color: var(--sky);
-}
-
-.overdue-pill.danger {
-  border-color: var(--danger-line);
-  color: var(--danger);
-}
-
-.overdue-pill.active {
-  background: var(--sky);
-  border-color: var(--sky);
-  color: #fff;
-  font-weight: 600;
-}
-
-.overdue-pill.active.danger {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: #fff;
-}
-
-.overdue-pill:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.pill-cnt {
-  display: inline-block;
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: rgba(23, 50, 77, 0.08);
-  text-align: center;
-  font-weight: 600;
-}
-
-.overdue-pill.active .pill-cnt {
-  background: rgba(255, 255, 255, 0.25);
+.checkbox-inline input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
 }
 
 .muted-dash {

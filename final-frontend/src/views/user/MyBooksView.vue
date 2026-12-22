@@ -26,7 +26,7 @@
             {{ kpi.borrowing_count }} / {{ kpi.max_books }}
           </div>
           <div v-if="rule" class="kpi-sub">
-            Gia hạn tối đa {{ rule.max_renew }} lần (+{{ rule.renew_days }} ngày/lần)
+            {{ rule.user_type === 1 ? 'giáo viên' : 'sinh viên' }}
           </div>
         </div>
 
@@ -34,22 +34,19 @@
           <div class="kpi-label">Quá hạn</div>
           <div class="kpi-value">{{ kpi.overdue_count }}</div>
           <div class="kpi-sub">
-            {{ kpi.overdue_count > 0 ? 'Vui lòng trả sách sớm' : 'Không có sách quá hạn' }}
+            {{ overdueHint }}
           </div>
         </div>
 
-        <div class="kpi-card" :class="{ 'kpi-warn': kpi.due_soon_count > 0 }">
-          <div class="kpi-label">Sắp đến hạn (≤ 3 ngày)</div>
-          <div class="kpi-value">{{ kpi.due_soon_count }}</div>
-          <div class="kpi-sub">
-            {{ kpi.due_soon_count > 0 ? 'Cần chú ý hạn trả hoặc gia hạn' : 'Chưa có sách sắp đến hạn' }}
-          </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Hạn trả gần nhất</div>
+          <div class="kpi-value">{{ kpi.nearest_due_date || '—' }}</div>
         </div>
       </div>
 
       <!-- Active loans -->
       <div class="section-head">
-        <h4 class="sub">SÁCH ĐANG MƯỢN ({{ activeItems.length }})</h4>
+        <h4 class="sub">Đang mượn</h4>
       </div>
 
       <div class="table-wrap">
@@ -59,8 +56,8 @@
               <th>Sách</th>
               <th class="nw">Ngày mượn</th>
               <th class="nw">Hạn trả</th>
-              <th class="num nw">Gia hạn</th>
-              <th class="nw">Trạng thái</th>
+              <th class="num nw">Đã gia hạn</th>
+              <th class="nw">Tình trạng</th>
               <th class="nw">Thao tác</th>
             </tr>
           </thead>
@@ -72,7 +69,7 @@
             </tr>
             <tr v-else-if="activeItems.length === 0">
               <td colspan="6" class="empty-cell">
-                Bạn hiện không mượn quyển sách nào.
+                {{ kpi.total_returned > 0 ? 'Bạn không có sách đang mượn.' : 'Bạn chưa mượn sách nào.' }}
               </td>
             </tr>
             <tr v-for="item in activeItems" v-else :key="item.id">
@@ -105,20 +102,18 @@
               </td>
               <td class="act">
                 <button
+                  v-if="item.can_renew"
                   type="button"
                   class="btn pri"
-                  :disabled="!item.can_renew || loading || renewing"
-                  :title="!item.can_renew ? item.renew_block_reason : 'Gia hạn phiếu mượn'"
+                  :disabled="loading || renewing"
                   @click="openRenewConfirm(item)"
                 >
                   Gia hạn
                 </button>
-                <div
-                  v-if="!item.can_renew && item.renew_block_reason"
-                  class="cell-sub renew-reason"
-                >
-                  {{ item.renew_block_reason }}
-                </div>
+                <span v-else-if="item.renew_count >= item.max_renew" class="muted">
+                  Đã gia hạn
+                </span>
+                <span v-else class="muted">—</span>
               </td>
             </tr>
           </tbody>
@@ -127,7 +122,7 @@
 
       <!-- Returned history -->
       <div class="section-head">
-        <h4 class="sub">LỊCH SỬ ĐÃ TRẢ ({{ kpi.total_returned }})</h4>
+        <h4 class="sub">Lịch sử đã trả</h4>
       </div>
 
       <div class="table-wrap">
@@ -137,8 +132,8 @@
               <th>Sách</th>
               <th class="nw">Ngày mượn</th>
               <th class="nw">Hạn trả</th>
-              <th class="nw">Ngày trả thực tế</th>
-              <th class="nw">Trạng thái</th>
+              <th class="nw">Ngày trả</th>
+              <th class="nw">Kết quả</th>
             </tr>
           </thead>
           <tbody>
@@ -149,7 +144,7 @@
             </tr>
             <tr v-else-if="historyItems.length === 0">
               <td colspan="5" class="empty-cell">
-                Bạn chưa có lịch sử trả sách nào.
+                {{ activeItems.length > 0 ? 'Bạn chưa trả sách nào.' : 'Bạn chưa mượn sách nào.' }}
               </td>
             </tr>
             <tr v-for="item in historyItems" v-else :key="`hist-${item.id}`">
@@ -169,7 +164,7 @@
                   class="tg"
                   :class="item.status_code === 'returned_late' ? 'mot' : 'ok'"
                 >
-                  {{ item.status_label }}
+                  {{ item.status_code === 'returned_late' ? item.status_label : 'Đúng hạn' }}
                 </span>
               </td>
             </tr>
@@ -221,7 +216,7 @@ const kpi = reactive({
   borrowing_count: 0,
   max_books: 0,
   overdue_count: 0,
-  due_soon_count: 0,
+  nearest_due_date: null,
   total_returned: 0,
 });
 
@@ -242,11 +237,14 @@ const selectedRenewItem = ref(null);
 
 const renewDialogMessage = computed(() => {
   const item = selectedRenewItem.value;
-  if (!item) return '';
-  const daysText = rule.value?.renew_days
-    ? ` thêm ${rule.value.renew_days} ngày`
+  return item
+    ? `Gia hạn ${item.book_name} đến ${item.new_return_plan_date}?`
     : '';
-  return `Bạn có chắc muốn gia hạn sách "${item.book_name}"${daysText}?\nHạn trả hiện tại: ${item.return_plan_date}`;
+});
+
+const overdueHint = computed(() => {
+  if (kpi.overdue_count > 0) return 'Hãy trả sách quá hạn để được mượn tiếp';
+  return kpi.borrowing_count < kpi.max_books ? 'được mượn tiếp' : '';
 });
 
 let isUnmounted = false;
@@ -265,30 +263,15 @@ function activeStatusClass(item) {
   if (item.status_code === 'overdue') {
     return 'qh';
   }
-  if (
-    typeof item.days_until_due === 'number' &&
-    item.days_until_due >= 0 &&
-    item.days_until_due <= 3
-  ) {
-    return 'mot';
-  }
-  return 'ok';
+  return Number(item.days_until_due) <= 3 ? 'mot' : 'ok';
 }
 
 function activeStatusText(item) {
   if (item.status_code === 'overdue') {
-    return item.status_label || 'Quá hạn';
+    return item.status_label;
   }
-  if (
-    typeof item.days_until_due === 'number' &&
-    item.days_until_due >= 0 &&
-    item.days_until_due <= 3
-  ) {
-    return item.days_until_due === 0
-      ? 'Đến hạn hôm nay'
-      : `Còn ${item.days_until_due} ngày`;
-  }
-  return item.status_label || 'Đang mượn';
+  const daysLeft = Number(item.days_until_due);
+  return daysLeft === 0 ? 'Đến hạn hôm nay' : `Còn ${daysLeft} ngày`;
 }
 
 async function handleAuthError(err) {
@@ -335,7 +318,7 @@ async function fetchMyBooks(page = historyPagination.page, { clearSuccess = fals
     kpi.borrowing_count = Number(kpiData.borrowing_count) || 0;
     kpi.max_books = Number(kpiData.max_books) || 0;
     kpi.overdue_count = Number(kpiData.overdue_count) || 0;
-    kpi.due_soon_count = Number(kpiData.due_soon_count) || 0;
+    kpi.nearest_due_date = kpiData.nearest_due_date || null;
     kpi.total_returned = Number(kpiData.total_returned) || 0;
 
     rule.value = data.rule && typeof data.rule === 'object' ? data.rule : null;
@@ -419,9 +402,13 @@ async function confirmRenew() {
     renewDialogOpen.value = false;
     selectedRenewItem.value = null;
 
-    if (await handleAuthError(err)) {
+    // 403 ở đây là lỗi của chính thao tác gia hạn: báo tại chỗ, không chuyển trang.
+    if ((err?.code ?? err?.status) !== 403 && (await handleAuthError(err))) {
       return;
     }
+    // Phiếu có thể đã đổi trạng thái: tải lại để ẩn nút không còn hợp lệ.
+    await fetchMyBooks();
+    if (isUnmounted) return;
     generalError.value = err?.message || 'Không thể gia hạn phiếu mượn.';
   } finally {
     if (!isUnmounted) {
@@ -479,11 +466,6 @@ onMounted(() => {
   border-color: var(--danger-line);
 }
 
-.kpi-card.kpi-warn {
-  background: var(--warn-bg);
-  border-color: var(--warn-line);
-}
-
 .kpi-label {
   font-size: 12px;
   font-weight: 600;
@@ -501,10 +483,6 @@ onMounted(() => {
 
 .kpi-card.kpi-danger .kpi-value {
   color: var(--danger);
-}
-
-.kpi-card.kpi-warn .kpi-value {
-  color: var(--warn);
 }
 
 .kpi-sub {
@@ -547,9 +525,7 @@ onMounted(() => {
   color: var(--ink);
 }
 
-.renew-reason {
-  white-space: normal;
-  max-width: 220px;
-  margin-top: 4px;
+.muted {
+  color: var(--muted);
 }
 </style>

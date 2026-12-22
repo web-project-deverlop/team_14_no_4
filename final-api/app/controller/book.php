@@ -73,27 +73,17 @@ class BookController
             if ($validatedCategory === null) {
                 $errors['category_id'] = 'Thể loại không hợp lệ.';
             } elseif (!$this->model->categoryExists($validatedCategory)) {
-                $errors['category_id'] = 'Thể loại không tồn tại.';
+                $errors['category_id'] = 'Thể loại không hợp lệ.';
             } else {
                 $categoryId = $validatedCategory;
             }
         }
 
         // name
-        $name = '';
-        try {
-            $name = require_string_field($input, 'name', 'tên sách', 250);
-        } catch (ApiException $e) {
-            $errors = array_merge($errors, $e->errors);
-        }
+        $name = $this->parseTextField($input, 'name', 'tên sách', 250, true, $errors) ?? '';
 
         // author
-        $author = '';
-        try {
-            $author = require_string_field($input, 'author', 'tác giả', 250);
-        } catch (ApiException $e) {
-            $errors = array_merge($errors, $e->errors);
-        }
+        $author = $this->parseTextField($input, 'author', 'tác giả', 250, true, $errors) ?? '';
 
         // isbn (optional; strip '-' and whitespace; 10 or 13 digits; unique)
         $isbn = null;
@@ -109,7 +99,7 @@ class BookController
                 }
                 if ($cleanedIsbn !== '') {
                     if (preg_match('/^(?:\d{10}|\d{13})$/', $cleanedIsbn) !== 1) {
-                        $errors['isbn'] = 'ISBN phải gồm đúng 10 hoặc 13 chữ số.';
+                        $errors['isbn'] = 'ISBN phải gồm 10 hoặc 13 chữ số.';
                     } elseif ($this->model->isbnExists($cleanedIsbn, $excludeId)) {
                         $errors['isbn'] = 'ISBN đã tồn tại.';
                     } else {
@@ -120,59 +110,43 @@ class BookController
         }
 
         // publisher (optional <= 100, default '')
-        $publisher = '';
-        try {
-            $publisher = optional_string_field($input, 'publisher', 'nhà xuất bản', 100) ?? '';
-        } catch (ApiException $e) {
-            $errors = array_merge($errors, $e->errors);
-        }
+        $publisher = $this->parseTextField($input, 'publisher', 'nhà xuất bản', 100, false, $errors) ?? '';
 
-        // publish_year (optional: null if empty, else int 1000..date('Y')+1)
+        // publish_year (optional: null if empty, else int 1900..date('Y'))
         $publishYear = null;
         if (array_key_exists('publish_year', $input)
             && $input['publish_year'] !== null
             && !(is_string($input['publish_year']) && trim($input['publish_year']) === '')) {
-            $maxYear = (int) date('Y') + 1;
-            $validatedYear = $this->parseIntRange($input['publish_year'], 1000, $maxYear);
+            $validatedYear = $this->parseIntRange($input['publish_year'], 1900, (int) date('Y'));
             if ($validatedYear === null) {
-                $errors['publish_year'] = 'Năm xuất bản phải là số nguyên từ 1000 đến ' . $maxYear . '.';
+                $errors['publish_year'] = 'Năm xuất bản không hợp lệ.';
             } else {
                 $publishYear = $validatedYear;
             }
         }
 
         // shelf (optional <= 20, default '')
-        $shelf = '';
-        try {
-            $shelf = optional_string_field($input, 'shelf', 'vị trí kệ', 20) ?? '';
-        } catch (ApiException $e) {
-            $errors = array_merge($errors, $e->errors);
-        }
+        $shelf = $this->parseTextField($input, 'shelf', 'vị trí kệ', 20, false, $errors) ?? '';
 
-        // quantity (int 1..10000; on edit >= borrowed_count)
+        // quantity (int 1..999; on edit >= borrowed_count)
         $quantity = 0;
         if (!array_key_exists('quantity', $input)
             || $input['quantity'] === null
             || (is_string($input['quantity']) && trim($input['quantity']) === '')) {
             $errors['quantity'] = 'Hãy nhập số lượng.';
         } else {
-            $validatedQty = $this->parseIntRange($input['quantity'], 1, 10000);
+            $validatedQty = $this->parseIntRange($input['quantity'], 1, 999);
             if ($validatedQty === null) {
-                $errors['quantity'] = 'Số lượng phải là số nguyên từ 1 đến 10000.';
+                $errors['quantity'] = 'Số lượng phải là số nguyên từ 1 đến 999.';
             } elseif ($existing !== null && $validatedQty < $minQuantity) {
-                $errors['quantity'] = 'Số lượng không được nhỏ hơn số sách đang được mượn (' . $minQuantity . ').';
+                $errors['quantity'] = BookModel::quantityBelowBorrowedMessage($minQuantity);
             } else {
                 $quantity = $validatedQty;
             }
         }
 
         // description (optional <= 2000)
-        $description = null;
-        try {
-            $description = optional_string_field($input, 'description', 'mô tả', 2000);
-        } catch (ApiException $e) {
-            $errors = array_merge($errors, $e->errors);
-        }
+        $description = $this->parseTextField($input, 'description', 'mô tả', 2000, false, $errors);
 
         // cover (optional; on update null/omitted preserves existing cover)
         $cover = $existing !== null ? (string) $existing['cover'] : '';
@@ -243,18 +217,20 @@ class BookController
         }
 
         $book = $this->model->findById($newId);
-        json_response(true, 'Bạn đã thêm sách thành công.', ['book' => $book], 201);
+        json_response(true, 'Bạn đã đăng ký thành công sách.', ['book' => $book], 201);
     }
 
     public function update(int $id, array $input): void
     {
         $existing = $this->ensureExists($id);
         $data = $this->validateInput($input, $existing);
+        $newCover = $data['cover'] !== (string) $existing['cover'] ? $data['cover'] : null;
 
         try {
-            $this->model->update($id, $data);
+            // null keeps whatever cover the locked row currently has.
+            $previousCover = $this->model->update($id, array_merge($data, ['cover' => $newCover]));
         } catch (PDOException $exception) {
-            if ($data['cover'] !== '' && $data['cover'] !== (string) $existing['cover']) {
+            if ($newCover !== null && $newCover !== '') {
                 upload_delete_file('cover', $data['cover']);
             }
             if ($this->isIntegrityConstraintViolation($exception)) {
@@ -264,34 +240,39 @@ class BookController
             }
             throw $exception;
         } catch (Throwable $exception) {
-            if ($data['cover'] !== '' && $data['cover'] !== (string) $existing['cover']) {
+            if ($newCover !== null && $newCover !== '') {
                 upload_delete_file('cover', $data['cover']);
             }
             throw $exception;
         }
 
-        if ($existing['cover'] !== '' && $data['cover'] !== $existing['cover']) {
-            upload_delete_file('cover', $existing['cover']);
+        // The transaction has been committed, so the replaced file is no longer referenced.
+        if ($newCover !== null && $previousCover !== '' && $previousCover !== $newCover) {
+            upload_delete_file('cover', $previousCover);
         }
 
         $book = $this->model->findById($id);
-        json_response(true, 'Bạn đã cập nhật sách thành công.', ['book' => $book], 200);
+        json_response(true, 'Bạn đã cập nhật thành công sách.', ['book' => $book], 200);
     }
 
     public function destroy(int $id): void
     {
         $existing = $this->ensureExists($id);
         if ($this->model->hasAnyTransactions($id)) {
-            throw new ApiException(409, 'Không thể xóa sách đã từng có phiếu mượn.');
+            throw new ApiException(409, 'Sách đã có lịch sử mượn, không thể xóa.');
         }
 
         try {
-            $this->model->deleteById($id);
+            $deleted = $this->model->deleteById($id);
         } catch (PDOException $exception) {
             if ($this->isIntegrityConstraintViolation($exception)) {
-                throw new ApiException(409, 'Không thể xóa sách đã từng có phiếu mượn.');
+                throw new ApiException(409, 'Sách đã có lịch sử mượn, không thể xóa.');
             }
             throw $exception;
+        }
+
+        if (!$deleted) {
+            throw new ApiException(404, 'Không tìm thấy sách.');
         }
 
         if ($existing['cover'] !== '') {
@@ -373,6 +354,32 @@ class BookController
         }
 
         return $result;
+    }
+
+    private function parseTextField(
+        array $input,
+        string $field,
+        string $label,
+        int $maxLength,
+        bool $required,
+        array &$errors
+    ): ?string {
+        try {
+            // Length is checked below so the message matches the book specification.
+            $value = $required
+                ? require_string_field($input, $field, $label, PHP_INT_MAX)
+                : optional_string_field($input, $field, $label, PHP_INT_MAX);
+        } catch (ApiException $e) {
+            $errors = array_merge($errors, $e->errors);
+            return null;
+        }
+
+        if ($value !== null && mb_strlen($value, 'UTF-8') > $maxLength) {
+            $errors[$field] = 'Không nhập quá ' . $maxLength . ' ký tự.';
+            return null;
+        }
+
+        return $value;
     }
 
     private function parseIntRange(mixed $raw, int $min, int $max): ?int

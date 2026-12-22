@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../common/api.php';
+
 class BookModel
 {
     public function __construct(private PDO $pdo)
@@ -62,9 +64,10 @@ class BookModel
             }
             $isbnPattern = '%' . $this->escapeLike($isbnKeyword) . '%';
 
-            $conditions[] = "(b.name LIKE :q_name ESCAPE '!' OR b.author LIKE :q_author ESCAPE '!' OR REPLACE(COALESCE(b.isbn, ''), '-', '') LIKE :q_isbn ESCAPE '!')";
+            $conditions[] = "(b.name LIKE :q_name ESCAPE '!' OR b.author LIKE :q_author ESCAPE '!' OR b.publisher LIKE :q_publisher ESCAPE '!' OR REPLACE(COALESCE(b.isbn, ''), '-', '') LIKE :q_isbn ESCAPE '!')";
             $params[':q_name'] = [$pattern, PDO::PARAM_STR];
             $params[':q_author'] = [$pattern, PDO::PARAM_STR];
+            $params[':q_publisher'] = [$pattern, PDO::PARAM_STR];
             $params[':q_isbn'] = [$isbnPattern, PDO::PARAM_STR];
         }
 
@@ -208,54 +211,95 @@ class BookModel
         return (int) $this->pdo->lastInsertId();
     }
 
-    public function update(int $id, array $data): void
+    public static function quantityBelowBorrowedMessage(int $borrowedCount): string
     {
-        $sql = 'UPDATE books'
-            . ' SET category_id = :category_id,'
-            . ' isbn = :isbn,'
-            . ' name = :name,'
-            . ' author = :author,'
-            . ' publisher = :publisher,'
-            . ' publish_year = :publish_year,'
-            . ' shelf = :shelf,'
-            . ' quantity = :quantity,'
-            . ' cover = :cover,'
-            . ' description = :description,'
-            . ' updated = NOW()'
-            . ' WHERE id = :id';
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->bindValue(':category_id', (int) $data['category_id'], PDO::PARAM_INT);
-        if ($data['isbn'] === null) {
-            $stmt->bindValue(':isbn', null, PDO::PARAM_NULL);
-        } else {
-            $stmt->bindValue(':isbn', (string) $data['isbn'], PDO::PARAM_STR);
-        }
-        $stmt->bindValue(':name', (string) $data['name'], PDO::PARAM_STR);
-        $stmt->bindValue(':author', (string) $data['author'], PDO::PARAM_STR);
-        $stmt->bindValue(':publisher', (string) ($data['publisher'] ?? ''), PDO::PARAM_STR);
-        if ($data['publish_year'] === null) {
-            $stmt->bindValue(':publish_year', null, PDO::PARAM_NULL);
-        } else {
-            $stmt->bindValue(':publish_year', (int) $data['publish_year'], PDO::PARAM_INT);
-        }
-        $stmt->bindValue(':shelf', (string) ($data['shelf'] ?? ''), PDO::PARAM_STR);
-        $stmt->bindValue(':quantity', (int) $data['quantity'], PDO::PARAM_INT);
-        $stmt->bindValue(':cover', (string) ($data['cover'] ?? ''), PDO::PARAM_STR);
-        if ($data['description'] === null) {
-            $stmt->bindValue(':description', null, PDO::PARAM_NULL);
-        } else {
-            $stmt->bindValue(':description', (string) $data['description'], PDO::PARAM_STR);
-        }
-        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
-        $stmt->execute();
+        return 'Đang có ' . $borrowedCount . ' cuốn được mượn, số lượng không được nhỏ hơn ' . $borrowedCount . '.';
     }
 
-    public function deleteById(int $id): void
+    /**
+     * Update a book under a row lock and return the cover it had before the update.
+     * A null $data['cover'] keeps the current cover.
+     */
+    public function update(int $id, array $data): string
+    {
+        $this->pdo->beginTransaction();
+        try {
+            // Lock first: the snapshot used by the loan count below must be taken after the lock,
+            // so loans committed by createLoanAtomic() while waiting are included.
+            $lockStmt = $this->pdo->prepare('SELECT cover FROM books WHERE id = :id FOR UPDATE');
+            $lockStmt->bindValue(':id', $id, PDO::PARAM_INT);
+            $lockStmt->execute();
+            $current = $lockStmt->fetch();
+            if ($current === false) {
+                throw new ApiException(404, 'Không tìm thấy sách.');
+            }
+            $previousCover = (string) $current['cover'];
+
+            $borrowedCount = $this->getBorrowedCount($id);
+            if ((int) $data['quantity'] < $borrowedCount) {
+                throw new ApiException(422, 'Dữ liệu sách không hợp lệ.', [
+                    'quantity' => self::quantityBelowBorrowedMessage($borrowedCount),
+                ]);
+            }
+
+            $sql = 'UPDATE books'
+                . ' SET category_id = :category_id,'
+                . ' isbn = :isbn,'
+                . ' name = :name,'
+                . ' author = :author,'
+                . ' publisher = :publisher,'
+                . ' publish_year = :publish_year,'
+                . ' shelf = :shelf,'
+                . ' quantity = :quantity,'
+                . ' cover = :cover,'
+                . ' description = :description,'
+                . ' updated = NOW()'
+                . ' WHERE id = :id';
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->bindValue(':category_id', (int) $data['category_id'], PDO::PARAM_INT);
+            if ($data['isbn'] === null) {
+                $stmt->bindValue(':isbn', null, PDO::PARAM_NULL);
+            } else {
+                $stmt->bindValue(':isbn', (string) $data['isbn'], PDO::PARAM_STR);
+            }
+            $stmt->bindValue(':name', (string) $data['name'], PDO::PARAM_STR);
+            $stmt->bindValue(':author', (string) $data['author'], PDO::PARAM_STR);
+            $stmt->bindValue(':publisher', (string) ($data['publisher'] ?? ''), PDO::PARAM_STR);
+            if ($data['publish_year'] === null) {
+                $stmt->bindValue(':publish_year', null, PDO::PARAM_NULL);
+            } else {
+                $stmt->bindValue(':publish_year', (int) $data['publish_year'], PDO::PARAM_INT);
+            }
+            $stmt->bindValue(':shelf', (string) ($data['shelf'] ?? ''), PDO::PARAM_STR);
+            $stmt->bindValue(':quantity', (int) $data['quantity'], PDO::PARAM_INT);
+            $stmt->bindValue(':cover', (string) ($data['cover'] ?? $previousCover), PDO::PARAM_STR);
+            if ($data['description'] === null) {
+                $stmt->bindValue(':description', null, PDO::PARAM_NULL);
+            } else {
+                $stmt->bindValue(':description', (string) $data['description'], PDO::PARAM_STR);
+            }
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmt->execute();
+
+            $this->pdo->commit();
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
+
+        return $previousCover;
+    }
+
+    public function deleteById(int $id): bool
     {
         $stmt = $this->pdo->prepare('DELETE FROM books WHERE id = :id');
         $stmt->bindValue(':id', $id, PDO::PARAM_INT);
         $stmt->execute();
+
+        return $stmt->rowCount() > 0;
     }
 
     private function baseSelectSql(): string

@@ -27,7 +27,6 @@
                 type="email"
                 name="email"
                 autocomplete="email"
-                placeholder="Nhập địa chỉ email"
                 :class="{ 'has-error': Boolean(fieldErrors.email) }"
                 :disabled="submitting"
               />
@@ -50,7 +49,6 @@
                 type="password"
                 name="password"
                 autocomplete="new-password"
-                placeholder="Nhập mật khẩu"
                 :class="{ 'has-error': Boolean(fieldErrors.password) }"
                 :disabled="submitting"
               />
@@ -73,7 +71,6 @@
                 type="password"
                 name="password_confirm"
                 autocomplete="new-password"
-                placeholder="Nhập lại mật khẩu"
                 :class="{ 'has-error': Boolean(fieldErrors.password_confirm) }"
                 :disabled="submitting"
               />
@@ -92,7 +89,6 @@
                 type="text"
                 name="name"
                 autocomplete="name"
-                placeholder="Nhập họ và tên"
                 :class="{ 'has-error': Boolean(fieldErrors.name) }"
                 :disabled="submitting"
               />
@@ -142,10 +138,8 @@
             <button type="submit" class="btn pri" :disabled="submitting">
               {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
             </button>
-            <router-link to="/login" class="btn">
-              Quay lại đăng nhập
-            </router-link>
           </div>
+          <p class="center"><router-link to="/login">Đăng nhập</router-link></p>
         </form>
       </template>
 
@@ -172,7 +166,7 @@
           <div class="ctl">
             <input
               id="confirm-password"
-              type="text"
+              type="password"
               value="********"
               readonly
             />
@@ -184,7 +178,7 @@
           <div class="ctl">
             <input
               id="confirm-password-confirm"
-              type="text"
+              type="password"
               value="********"
               readonly
             />
@@ -220,7 +214,7 @@
         <div class="btns">
           <button
             type="button"
-            class="btn"
+            class="btn pri"
             :disabled="submitting"
             @click="goBackToInput"
           >
@@ -239,15 +233,13 @@
 
       <!-- Step 3: Complete -->
       <template v-else>
-        <div class="alert alert-success" role="status">
-          {{ successMessage }}
-        </div>
-
-        <div class="btns">
-          <router-link to="/login" class="btn pri">
-            Đến trang đăng nhập
-          </router-link>
-        </div>
+        <p class="msg" role="status">
+          Đăng ký thành công. Email kích hoạt đã được gửi tới <b>{{ registeredEmail }}</b>.
+        </p>
+        <p class="msg">Vui lòng bấm vào liên kết trong email trong vòng 24 giờ.</p>
+        <p class="center">
+          <router-link to="/login">Đến trang đăng nhập</router-link>
+        </p>
       </template>
     </section>
   </main>
@@ -266,7 +258,7 @@ const router = useRouter();
 const currentStep = ref(1);
 const submitting = ref(false);
 const generalError = ref('');
-const successMessage = ref('');
+const registeredEmail = ref('');
 
 const avatarInputRef = ref(null);
 const avatarFile = ref(null);
@@ -292,7 +284,7 @@ onMounted(async () => {
     await authStore.fetchMe();
   }
   if (authStore.authenticated && authStore.role === 'user') {
-    router.replace('/user');
+    router.replace('/user/profile');
   }
 });
 
@@ -334,6 +326,16 @@ function clearAvatar() {
   if (avatarInputRef.value) {
     avatarInputRef.value.value = '';
   }
+}
+
+/** API tra 403 kem redirect khi user da dang nhap (vd dang nhap o tab khac). */
+async function redirectIfLoggedIn(err) {
+  if (err?.status === 403 && err?.errors?.redirect) {
+    await authStore.fetchMe(true);
+    await router.replace('/user/profile');
+    return true;
+  }
+  return false;
 }
 
 function applyRegisterErrors(err) {
@@ -422,6 +424,13 @@ async function handleValidate() {
     const results = await Promise.allSettled(tasks);
     const registerResult = results[0];
     const avatarResult = results[1] || null;
+
+    if (
+      registerResult.status === 'rejected' &&
+      (await redirectIfLoggedIn(registerResult.reason))
+    ) {
+      return;
+    }
 
     let hasError = false;
     let hasFieldError = false;
@@ -518,14 +527,12 @@ async function handleRegister() {
       csrfToken: authStore.csrfToken,
     });
 
-    const registeredEmail = res?.data?.email || form.email;
-    successMessage.value =
-      res?.message ||
-      `Đăng ký thành công. Email kích hoạt đã được gửi tới ${registeredEmail}`;
+    registeredEmail.value = res?.data?.email || form.email;
     revokePreviewUrl();
     avatarFile.value = null;
     currentStep.value = 3;
   } catch (err) {
+    if (await redirectIfLoggedIn(err)) return;
     const code = err?.code ?? err?.status;
     if (code === 422) {
       const hasFieldError = applyRegisterErrors(err);

@@ -7,7 +7,7 @@
       </div>
     </header>
 
-    <main class="page-stage narrow">
+    <main class="page-stage">
       <section class="blk">
         <h3>ĐĂNG NHẬP</h3>
 
@@ -28,7 +28,6 @@
                 type="text"
                 name="login"
                 autocomplete="username"
-                placeholder="Email hoặc mã đăng nhập"
                 :class="{ 'has-error': Boolean(fieldErrors.login) }"
                 :disabled="submitting"
               />
@@ -47,26 +46,25 @@
                 type="password"
                 name="password"
                 autocomplete="current-password"
-                placeholder="Nhập mật khẩu"
                 :class="{ 'has-error': Boolean(fieldErrors.password) }"
                 :disabled="submitting"
               />
             </div>
           </div>
 
-          <div class="btns">
+          <div class="btns lg">
+            <router-link class="fg" to="/forgot-password">Quên mật khẩu</router-link>
             <button type="submit" class="btn pri" :disabled="submitting">
               {{ submitting ? 'Đang đăng nhập...' : 'Đăng nhập' }}
             </button>
+            <span></span>
           </div>
         </form>
 
         <div class="auth-links">
-          <router-link to="/forgot-password">Quên mật khẩu</router-link>
-          <span class="auth-sep" aria-hidden="true">|</span>
           <router-link to="/register">Đăng ký tài khoản</router-link>
           <span class="auth-sep" aria-hidden="true">|</span>
-          <router-link to="/books">Tra cứu sách (OPAC)</router-link>
+          <router-link to="/books">Tra cứu sách</router-link>
         </div>
       </section>
     </main>

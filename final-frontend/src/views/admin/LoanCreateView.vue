@@ -3,10 +3,7 @@
 
   <main class="page-stage">
     <section class="blk">
-      <StepHeader
-        title="MƯỢN SÁCH > LẬP PHIẾU MƯỢN"
-        :current-step="currentStep"
-      />
+      <StepHeader title="MƯỢN SÁCH" :current-step="currentStep" />
 
       <!-- Step 1: Input -->
       <template v-if="currentStep === 1">
@@ -15,301 +12,90 @@
         </div>
 
         <form novalidate @submit.prevent="handleValidate">
-          <!-- Reader selection -->
-          <h4 class="sub">1. Chọn bạn đọc</h4>
-
-          <div class="fr">
-            <label for="loan-reader-search">Tìm bạn đọc</label>
+          <!-- Danh sách chọn có ô tìm: bạn đọc, sách -->
+          <div v-for="picker in pickers" :key="picker.field" class="fr">
+            <label :for="picker.inputId">{{ picker.label }}</label>
             <div class="ctl">
-              <div v-if="fieldErrors.user_id" class="field-error" role="alert">
-                {{ fieldErrors.user_id }}
+              <div v-if="fieldErrors[picker.field]" class="field-error" role="alert">
+                {{ fieldErrors[picker.field] }}
               </div>
-              <div class="search-row">
+
+              <div class="picker">
                 <input
-                  id="loan-reader-search"
-                  v-model="readerQuery"
+                  :id="picker.inputId"
+                  v-model="picker.text"
                   type="text"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  autocomplete="off"
                   maxlength="100"
-                  placeholder="Nhập mã bạn đọc, họ tên hoặc email..."
+                  :aria-expanded="picker.open"
+                  :aria-controls="`${picker.inputId}-list`"
+                  :aria-activedescendant="
+                    picker.open && picker.activeIndex >= 0
+                      ? `${picker.inputId}-option-${picker.activeIndex}`
+                      : undefined
+                  "
+                  :placeholder="picker.placeholder"
+                  :class="{ 'has-error': Boolean(fieldErrors[picker.field]) }"
                   :disabled="submitting"
-                  @input="scheduleReaderSearch"
-                  @keydown.enter.prevent="fetchReaders"
+                  @focus="openPicker(picker, $event)"
+                  @click="openPicker(picker, $event)"
+                  @input="handlePickerInput(picker)"
+                  @blur="closePicker(picker)"
+                  @keydown="handlePickerKeydown(picker, $event)"
                 />
-                <button
-                  type="button"
-                  class="btn"
-                  :disabled="readerLoading || submitting"
-                  @click="fetchReaders"
+                <ul
+                  v-if="picker.open"
+                  :id="`${picker.inputId}-list`"
+                  class="picker-list"
+                  role="listbox"
+                  :aria-label="picker.label"
+                  @mousedown.prevent
                 >
-                  {{ readerLoading ? 'Đang tìm...' : 'Tìm' }}
-                </button>
+                  <li v-if="picker.loading" class="picker-note">Đang tìm...</li>
+                  <li v-else-if="picker.items.length === 0" class="picker-note">
+                    {{ picker.emptyText }}
+                  </li>
+                  <template v-else>
+                    <li
+                      v-for="(item, index) in picker.items"
+                      :id="`${picker.inputId}-option-${index}`"
+                      :key="item.id"
+                      class="picker-option"
+                      :class="{ active: index === picker.activeIndex }"
+                      role="option"
+                      :aria-selected="picker.selected?.id === item.id"
+                      @mousemove="picker.activeIndex = index"
+                      @click="selectItem(picker, item)"
+                    >
+                      {{ picker.optionLabel(item) }}
+                    </li>
+                  </template>
+                </ul>
               </div>
-            </div>
-          </div>
 
-          <div v-if="selectedReader" class="selected-box">
-            <div class="selected-box-head">
-              <div>
-                <strong>Bạn đọc đã chọn:</strong>
-                {{ selectedReader.display_name }}
-                <span class="tg info">{{ selectedReader.type_label }}</span>
+              <div v-if="picker.error" class="field-error" role="alert">
+                {{ picker.error }}
               </div>
-              <button
-                type="button"
-                class="btn btn-sm"
-                :disabled="submitting"
-                @click="clearSelectedReader"
-              >
-                Bỏ chọn
-              </button>
-            </div>
-            <div class="selected-box-meta">
-              <span>Email: {{ selectedReader.email }}</span>
-              <span>
-                Đang mượn:
-                <strong>{{ selectedReader.open_loans_count }} / {{ selectedReader.rule.max_books }}</strong>
-                (còn {{ selectedReader.remaining_quota }} lượt)
-              </span>
-              <span>
-                Hạn mặc định:
-                <strong>{{ selectedReader.default_due_date }}</strong>
-                ({{ selectedReader.rule.loan_days }} ngày)
+              <span v-if="picker.refreshing" class="hint">Đang cập nhật...</span>
+              <span v-else-if="picker.selected" class="hint picker-info">
+                {{ picker.infoText(picker.selected) }}
               </span>
             </div>
           </div>
-
-          <div v-if="readerError" class="alert alert-error" role="alert">
-            {{ readerError }}
-          </div>
-
-          <div class="picker-wrap">
-            <table class="lst picker-table">
-              <thead>
-                <tr>
-                  <th>Bạn đọc</th>
-                  <th>Loại</th>
-                  <th class="num">Hạn mức</th>
-                  <th>Trạng thái mượn</th>
-                  <th>Chọn</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-if="readerLoading">
-                  <td colspan="5" class="empty-cell">
-                    Đang tải danh sách bạn đọc...
-                  </td>
-                </tr>
-                <tr v-else-if="readers.length === 0">
-                  <td colspan="5" class="empty-cell">
-                    Không tìm thấy bạn đọc đang hoạt động phù hợp.
-                  </td>
-                </tr>
-                <tr
-                  v-for="reader in readers"
-                  v-else
-                  :key="reader.id"
-                  :class="{
-                    'is-selected': selectedReader?.id === reader.id,
-                    'is-blocked': !reader.can_borrow,
-                  }"
-                >
-                  <td>
-                    <div>{{ reader.display_name }}</div>
-                    <div class="cell-sub">{{ reader.email }}</div>
-                  </td>
-                  <td class="nw">{{ reader.type_label }}</td>
-                  <td class="num nw">
-                    {{ reader.open_loans_count }} / {{ reader.rule?.max_books ?? 0 }}
-                  </td>
-                  <td>
-                    <div class="status-stack">
-                      <span
-                        v-if="reader.overdue_loans_count > 0"
-                        class="tg qh"
-                      >
-                        Quá hạn {{ reader.overdue_loans_count }} cuốn
-                      </span>
-                      <span v-if="reader.can_borrow" class="tg ok">
-                        Đủ điều kiện
-                      </span>
-                      <span v-else class="tg qh">
-                        Không thể mượn
-                      </span>
-                    </div>
-                    <div
-                      v-if="!reader.can_borrow && reader.block_reason"
-                      class="block-reason"
-                    >
-                      {{ reader.block_reason }}
-                    </div>
-                  </td>
-                  <td class="act">
-                    <button
-                      type="button"
-                      class="btn"
-                      :class="{ pri: selectedReader?.id === reader.id }"
-                      :disabled="!reader.can_borrow || submitting"
-                      :title="!reader.can_borrow ? reader.block_reason : 'Chọn bạn đọc này'"
-                      @click="selectReader(reader)"
-                    >
-                      {{ selectedReader?.id === reader.id ? 'Đã chọn' : 'Chọn' }}
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Book selection -->
-          <h4 class="sub">2. Chọn sách có sẵn</h4>
 
           <div class="fr">
-            <label for="loan-book-search">Tìm sách</label>
+            <label for="loan-borrowed-date">Ngày mượn</label>
             <div class="ctl">
-              <div v-if="fieldErrors.book_id" class="field-error" role="alert">
-                {{ fieldErrors.book_id }}
-              </div>
-              <div class="search-row">
-                <input
-                  id="loan-book-search"
-                  v-model="bookQuery"
-                  type="text"
-                  maxlength="100"
-                  placeholder="Nhập tên sách, tác giả hoặc mã ISBN..."
-                  :disabled="submitting"
-                  @input="scheduleBookSearch"
-                  @keydown.enter.prevent="fetchBooks"
-                />
-                <button
-                  type="button"
-                  class="btn"
-                  :disabled="bookLoading || submitting"
-                  @click="fetchBooks"
-                >
-                  {{ bookLoading ? 'Đang tìm...' : 'Tìm' }}
-                </button>
-              </div>
+              <output id="loan-borrowed-date" class="static-value">
+                {{ borrowDate || '—' }}
+              </output>
             </div>
           </div>
-
-          <div v-if="selectedBook" class="selected-box">
-            <div class="selected-box-head">
-              <div class="selected-book-info">
-                <img
-                  v-if="getCoverUrl(selectedBook)"
-                  :src="getCoverUrl(selectedBook)"
-                  :alt="selectedBook.name"
-                  class="book-thumb"
-                  @error="markCoverBroken(selectedBook.id)"
-                />
-                <div v-else class="book-thumb book-thumb-placeholder">Sách</div>
-                <div>
-                  <div><strong>Sách đã chọn:</strong> {{ selectedBook.name }}</div>
-                  <div class="cell-sub">
-                    <span v-if="selectedBook.isbn">ISBN: {{ selectedBook.isbn }} · </span>
-                    <span>Tác giả: {{ selectedBook.author }}</span>
-                    <span v-if="selectedBook.shelf"> · Kệ: {{ selectedBook.shelf }}</span>
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                class="btn btn-sm"
-                :disabled="submitting"
-                @click="clearSelectedBook"
-              >
-                Bỏ chọn
-              </button>
-            </div>
-            <div class="selected-box-meta">
-              <span>Thể loại: {{ selectedBook.category_name }}</span>
-              <span>
-                Bản có sẵn:
-                <strong>{{ selectedBook.available_count }} / {{ selectedBook.quantity }}</strong>
-              </span>
-            </div>
-          </div>
-
-          <div v-if="bookError" class="alert alert-error" role="alert">
-            {{ bookError }}
-          </div>
-
-          <div class="picker-wrap">
-            <table class="lst picker-table">
-              <thead>
-                <tr>
-                  <th>Sách</th>
-                  <th>Thể loại / Kệ</th>
-                  <th class="num">Có sẵn</th>
-                  <th>Chọn</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-if="bookLoading">
-                  <td colspan="4" class="empty-cell">
-                    Đang tải danh sách sách có sẵn...
-                  </td>
-                </tr>
-                <tr v-else-if="books.length === 0">
-                  <td colspan="4" class="empty-cell">
-                    Không tìm thấy sách còn bản có sẵn phù hợp.
-                  </td>
-                </tr>
-                <tr
-                  v-for="book in books"
-                  v-else
-                  :key="book.id"
-                  :class="{ 'is-selected': selectedBook?.id === book.id }"
-                >
-                  <td>
-                    <div class="book-cell">
-                      <img
-                        v-if="getCoverUrl(book)"
-                        :src="getCoverUrl(book)"
-                        :alt="book.name"
-                        class="book-thumb"
-                        @error="markCoverBroken(book.id)"
-                      />
-                      <div v-else class="book-thumb book-thumb-placeholder">Sách</div>
-                      <div>
-                        <div>{{ book.name }}</div>
-                        <div class="cell-sub">
-                          <span v-if="book.isbn">ISBN: {{ book.isbn }} · </span>
-                          <span>{{ book.author }}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div>{{ book.category_name }}</div>
-                    <div v-if="book.shelf" class="cell-sub">Kệ: {{ book.shelf }}</div>
-                  </td>
-                  <td class="num nw">
-                    <span class="tg ok">
-                      {{ book.available_count }} / {{ book.quantity }}
-                    </span>
-                  </td>
-                  <td class="act">
-                    <button
-                      type="button"
-                      class="btn"
-                      :class="{ pri: selectedBook?.id === book.id }"
-                      :disabled="submitting"
-                      @click="selectBook(book)"
-                    >
-                      {{ selectedBook?.id === book.id ? 'Đã chọn' : 'Chọn' }}
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Loan info -->
-          <h4 class="sub">3. Thông tin phiếu mượn</h4>
 
           <div class="fr">
-            <label for="loan-return-plan-date">Hạn trả dự kiến</label>
+            <label for="loan-return-plan-date">Hạn trả</label>
             <div class="ctl">
               <div
                 v-if="fieldErrors.return_plan_date"
@@ -323,16 +109,11 @@
                 v-model="form.return_plan_date"
                 type="date"
                 name="return_plan_date"
+                :min="minDueDate || undefined"
+                :max="maxDueDate || undefined"
                 :class="{ 'has-error': Boolean(fieldErrors.return_plan_date) }"
                 :disabled="submitting"
               />
-              <span v-if="selectedReader" class="hint">
-                Mặc định theo quy định {{ selectedReader.type_label }}:
-                {{ selectedReader.rule.loan_days }} ngày ({{ selectedReader.default_due_date }}).
-              </span>
-              <span v-else class="hint">
-                Tự động điền theo quy định khi chọn bạn đọc (có thể chỉnh sửa).
-              </span>
             </div>
           </div>
 
@@ -352,21 +133,18 @@
                 name="description"
                 rows="3"
                 maxlength="500"
-                placeholder="Ghi chú tình trạng sách hoặc lưu ý khi mượn (tối đa 500 ký tự)..."
+                placeholder="Tình trạng sách lúc mượn (tối đa 500 ký tự)"
                 :class="{ 'has-error': Boolean(fieldErrors.description) }"
                 :disabled="submitting"
               ></textarea>
-              <span class="hint">{{ form.description.length }}/500 ký tự</span>
             </div>
           </div>
 
           <div class="btns">
             <button type="submit" class="btn pri" :disabled="submitting">
-              {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận thông tin' }}
+              {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
             </button>
-            <router-link to="/admin/ledger" class="btn">
-              Sổ mượn trả
-            </router-link>
+            <router-link to="/admin/ledger" class="btn">Về Sổ cái</router-link>
             <router-link to="/admin" class="btn">← Trang chủ</router-link>
           </div>
         </form>
@@ -378,111 +156,10 @@
           {{ generalError }}
         </div>
 
-        <h4 class="sub">Thông tin bạn đọc</h4>
-        <div class="fr">
-          <label for="confirm-reader-name">Bạn đọc</label>
+        <div v-for="row in confirmRows" :key="row.id" class="fr">
+          <label :for="row.id">{{ row.label }}</label>
           <div class="ctl">
-            <input
-              id="confirm-reader-name"
-              type="text"
-              :value="preview.user.display_name"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="confirm-reader-code">Mã bạn đọc / Loại</label>
-          <div class="ctl">
-            <input
-              id="confirm-reader-code"
-              type="text"
-              :value="`${preview.user.user_code || '(chưa cấp)'} — ${preview.user.type_label}`"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="confirm-reader-quota">Hạn mức sau khi mượn</label>
-          <div class="ctl">
-            <input
-              id="confirm-reader-quota"
-              type="text"
-              :value="quotaAfterBorrowText"
-              readonly
-            />
-          </div>
-        </div>
-
-        <h4 class="sub">Thông tin sách</h4>
-        <div class="fr">
-          <label for="confirm-book-name">Tên sách</label>
-          <div class="ctl">
-            <div class="confirm-book-row">
-              <img
-                v-if="getCoverUrl(preview.book)"
-                :src="getCoverUrl(preview.book)"
-                :alt="preview.book.name"
-                class="book-thumb"
-                @error="markCoverBroken(preview.book.id)"
-              />
-              <input
-                id="confirm-book-name"
-                type="text"
-                :value="preview.book.name"
-                readonly
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="confirm-book-isbn">Mã ISBN</label>
-          <div class="ctl">
-            <input
-              id="confirm-book-isbn"
-              type="text"
-              :value="preview.book.isbn || '(không có)'"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="confirm-book-available">Số bản có sẵn</label>
-          <div class="ctl">
-            <input
-              id="confirm-book-available"
-              type="text"
-              :value="`${preview.book.available_count} / ${preview.book.quantity} (còn ${Math.max(0, preview.book.available_count - 1)} sau khi mượn)`"
-              readonly
-            />
-          </div>
-        </div>
-
-        <h4 class="sub">Chi tiết phiếu mượn</h4>
-        <div class="fr">
-          <label for="confirm-borrowed-date">Ngày mượn</label>
-          <div class="ctl">
-            <input
-              id="confirm-borrowed-date"
-              type="text"
-              :value="preview.borrowed_date"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="confirm-return-plan-date">Hạn trả dự kiến</label>
-          <div class="ctl">
-            <input
-              id="confirm-return-plan-date"
-              type="text"
-              :value="preview.return_plan_date"
-              readonly
-            />
+            <input :id="row.id" type="text" :value="row.value" readonly />
           </div>
         </div>
 
@@ -492,7 +169,7 @@
             <textarea
               id="confirm-description"
               rows="3"
-              :value="preview.description || '(Không có)'"
+              :value="preview.description"
               readonly
             ></textarea>
           </div>
@@ -513,97 +190,24 @@
             :disabled="submitting"
             @click="handleCreate"
           >
-            {{ submitting ? 'Đang lập phiếu...' : 'Lập phiếu mượn' }}
+            {{ submitting ? 'Đang lưu...' : 'Lưu phiếu mượn' }}
           </button>
         </div>
       </template>
 
       <!-- Step 3: Complete -->
       <template v-else-if="createdTransaction">
-        <div class="alert alert-success" role="status">
-          {{ successMessage }}
-        </div>
-
-        <div class="fr">
-          <label for="done-id">Mã phiếu mượn</label>
-          <div class="ctl">
-            <input
-              id="done-id"
-              type="text"
-              :value="`#${createdTransaction.id}`"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-reader">Bạn đọc</label>
-          <div class="ctl">
-            <input
-              id="done-reader"
-              type="text"
-              :value="`${createdTransaction.user_display} (${createdTransaction.user_type_label})`"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-book">Sách</label>
-          <div class="ctl">
-            <input
-              id="done-book"
-              type="text"
-              :value="createdTransaction.book_isbn ? `${createdTransaction.book_name} — ISBN: ${createdTransaction.book_isbn}` : createdTransaction.book_name"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-borrowed-date">Ngày mượn</label>
-          <div class="ctl">
-            <input
-              id="done-borrowed-date"
-              type="text"
-              :value="createdTransaction.borrowed_date"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-return-plan-date">Hạn trả dự kiến</label>
-          <div class="ctl">
-            <input
-              id="done-return-plan-date"
-              type="text"
-              :value="createdTransaction.return_plan_date"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-description">Ghi chú</label>
-          <div class="ctl">
-            <textarea
-              id="done-description"
-              rows="2"
-              :value="createdTransaction.description || '(Không có)'"
-              readonly
-            ></textarea>
-          </div>
-        </div>
+        <p class="msg" role="status">
+          Đã lập phiếu mượn: <b>{{ createdTransaction.book_name }}</b> cho
+          <b>{{ createdTransaction.user_display }}</b>, hạn trả
+          {{ createdTransaction.return_plan_date }}.
+        </p>
 
         <div class="btns">
-          <router-link to="/admin/ledger" class="btn pri">
-            Xem sổ mượn trả
-          </router-link>
-          <button type="button" class="btn" @click="handleReset">
-            Lập phiếu tiếp
+          <button type="button" class="btn pri" @click="borrowMoreForReader">
+            Mượn tiếp cho bạn đọc này
           </button>
-          <router-link to="/admin" class="btn">← Trang chủ</router-link>
+          <router-link to="/admin/ledger" class="btn">Về Sổ cái</router-link>
         </div>
       </template>
     </section>
@@ -615,7 +219,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import StepHeader from '../../components/StepHeader.vue';
-import { apiRequest, buildAssetUrl } from '../../services/api';
+import { apiRequest } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
 const router = useRouter();
@@ -623,25 +227,8 @@ const router = useRouter();
 const currentStep = ref(1);
 const submitting = ref(false);
 const generalError = ref('');
-const successMessage = ref('Lập phiếu mượn thành công.');
-
-const readerQuery = ref('');
-const readerLoading = ref(false);
-const readerError = ref('');
-const readers = ref([]);
-const selectedReader = ref(null);
-
-const bookQuery = ref('');
-const bookLoading = ref(false);
-const bookError = ref('');
-const books = ref([]);
-const selectedBook = ref(null);
-
-const brokenCovers = reactive({});
 
 const form = reactive({
-  user_id: null,
-  book_id: null,
   return_plan_date: '',
   description: '',
 });
@@ -653,23 +240,111 @@ const fieldErrors = reactive({
   description: '',
 });
 
+function createPicker(config) {
+  return reactive({
+    ...config,
+    text: '',
+    items: [],
+    selected: null,
+    open: false,
+    activeIndex: -1,
+    loading: false,
+    refreshing: false,
+    error: '',
+    requestId: 0,
+    debounceTimer: null,
+  });
+}
+
+const readerPicker = createPicker({
+  action: 'readers',
+  field: 'user_id',
+  inputId: 'loan-reader-search',
+  label: 'Bạn đọc',
+  placeholder: '-- Chọn -- (tìm theo mã, tên hoặc email)',
+  emptyText: 'Không tìm thấy bạn đọc đang hoạt động.',
+  optionLabel: (reader) => `${reader.display_name} (${reader.type_label})`,
+  infoText: (reader) => {
+    const overdue =
+      reader.overdue_loans_count > 0
+        ? `${reader.overdue_loans_count} sách quá hạn`
+        : 'không có sách quá hạn';
+    return `${reader.type_label} · đang mượn ${reader.open_loans_count} / ${reader.rule.max_books} cuốn · ${overdue}`;
+  },
+  refreshKeyword: (reader) => reader.email,
+});
+
+const bookPicker = createPicker({
+  action: 'books',
+  field: 'book_id',
+  inputId: 'loan-book-search',
+  label: 'Sách',
+  placeholder: '-- Chọn -- (tìm theo tên, ISBN hoặc tác giả)',
+  emptyText: 'Không tìm thấy sách còn để mượn.',
+  optionLabel: (book) =>
+    `${book.name} – ${book.author} (còn ${book.available_count})`,
+  infoText: (book) =>
+    `${book.shelf ? `Kệ ${book.shelf}` : 'Chưa có vị trí kệ'} · còn ${book.available_count} / ${book.quantity} cuốn`,
+  refreshKeyword: (book) => book.isbn || book.name,
+});
+
+const pickers = [readerPicker, bookPicker];
+
 const preview = ref(null);
 const createdTransaction = ref(null);
 
-let isUnmounted = false;
-let readerRequestId = 0;
-let bookRequestId = 0;
-let readerDebounceTimer = null;
-let bookDebounceTimer = null;
+// Ngày mượn = hôm nay theo giờ server, do API trả về.
+const borrowDate = ref('');
+const minDueDate = computed(() =>
+  borrowDate.value ? addDays(borrowDate.value, 1) : ''
+);
+const maxDueDate = computed(() => readerPicker.selected?.default_due_date || '');
 
-const quotaAfterBorrowText = computed(() => {
-  if (!preview.value) return '';
-  const open = Number(preview.value.user?.open_loans_count ?? 0);
-  const maxBooks = Number(preview.value.rule?.max_books ?? 0);
-  const afterOpen = open + 1;
-  const afterRemaining = Math.max(0, maxBooks - afterOpen);
-  return `${afterOpen} / ${maxBooks} quyển (còn ${afterRemaining} lượt)`;
+const confirmRows = computed(() => {
+  const { user, book, borrowed_date: borrowed, return_plan_date: due } =
+    preview.value;
+  return [
+    {
+      id: 'confirm-reader-name',
+      label: 'Bạn đọc',
+      value: `${user.display_name} (${user.type_label})`,
+    },
+    {
+      id: 'confirm-book-name',
+      label: 'Sách',
+      value: `${book.name} – ${book.author}`,
+    },
+    {
+      id: 'confirm-book-shelf',
+      label: 'Vị trí kệ',
+      value: book.shelf || '(chưa có)',
+    },
+    { id: 'confirm-borrowed-date', label: 'Ngày mượn', value: borrowed },
+    { id: 'confirm-return-plan-date', label: 'Hạn trả', value: due },
+  ];
 });
+
+let isUnmounted = false;
+
+function addDays(dateText, days) {
+  const [year, month, day] = dateText.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
+function getDueDateError() {
+  const dueDate = form.return_plan_date;
+  if (!dueDate) return 'Hãy chọn hạn trả.';
+  if (borrowDate.value && dueDate <= borrowDate.value) {
+    return 'Hạn trả phải sau ngày mượn.';
+  }
+  if (maxDueDate.value && dueDate > maxDueDate.value) {
+    const { type_label: typeLabel, rule } = readerPicker.selected;
+    return `${typeLabel} được mượn tối đa ${rule.loan_days} ngày.`;
+  }
+  return '';
+}
 
 function clearErrors() {
   generalError.value = '';
@@ -677,19 +352,6 @@ function clearErrors() {
   fieldErrors.book_id = '';
   fieldErrors.return_plan_date = '';
   fieldErrors.description = '';
-}
-
-function getCoverUrl(book) {
-  if (!book || !book.cover || brokenCovers[book.id]) {
-    return '';
-  }
-  return buildAssetUrl(book.cover, 'cover');
-}
-
-function markCoverBroken(bookId) {
-  if (bookId !== undefined && bookId !== null) {
-    brokenCovers[bookId] = true;
-  }
 }
 
 async function handleAuthError(err) {
@@ -717,7 +379,7 @@ function applyServerErrors(err, fallbackMessage) {
     err?.errors && typeof err.errors === 'object' ? err.errors : {};
   let hasFieldError = false;
 
-  for (const key of ['user_id', 'book_id', 'return_plan_date', 'description']) {
+  for (const key of Object.keys(fieldErrors)) {
     if (serverErrors[key]) {
       fieldErrors[key] = String(serverErrors[key]);
       hasFieldError = true;
@@ -726,135 +388,164 @@ function applyServerErrors(err, fallbackMessage) {
 
   if (!hasFieldError) {
     generalError.value = err?.message || fallbackMessage;
-  } else if (err?.message && (err?.code === 409 || err?.status === 409)) {
-    generalError.value = err.message;
   }
 }
 
-async function fetchReaders() {
-  if (readerDebounceTimer) {
-    clearTimeout(readerDebounceTimer);
-    readerDebounceTimer = null;
+async function requestPickerItems(picker, keyword, limit) {
+  const res = await apiRequest('loan.php', {
+    method: 'GET',
+    query: { action: picker.action, q: keyword, limit },
+  });
+  if (!isUnmounted && res?.data?.today) {
+    borrowDate.value = res.data.today;
   }
-  const reqId = ++readerRequestId;
-  readerLoading.value = true;
-  readerError.value = '';
+  return Array.isArray(res?.data?.items) ? res.data.items : [];
+}
+
+async function searchPicker(picker, keyword = '') {
+  clearTimeout(picker.debounceTimer);
+  const requestId = ++picker.requestId;
+  picker.loading = true;
+  picker.error = '';
 
   try {
-    const res = await apiRequest('loan.php', {
-      method: 'GET',
-      query: {
-        action: 'readers',
-        q: readerQuery.value.trim(),
-        limit: 15,
-      },
-    });
-    if (isUnmounted || reqId !== readerRequestId) return;
-    readers.value = Array.isArray(res?.data?.items) ? res.data.items : [];
+    const items = await requestPickerItems(picker, keyword.trim(), 15);
+    if (isUnmounted || requestId !== picker.requestId) return;
+    picker.items = items;
+    picker.activeIndex = items.findIndex(
+      (item) => item.id === picker.selected?.id
+    );
   } catch (err) {
-    if (isUnmounted || reqId !== readerRequestId) return;
+    if (isUnmounted || requestId !== picker.requestId) return;
     if (await handleAuthError(err)) return;
-    readers.value = [];
-    readerError.value = err?.message || 'Không thể tải danh sách bạn đọc.';
+    picker.items = [];
+    picker.error = err?.message || 'Không thể tải danh sách.';
   } finally {
-    if (!isUnmounted && reqId === readerRequestId) {
-      readerLoading.value = false;
+    if (!isUnmounted && requestId === picker.requestId) {
+      picker.loading = false;
     }
   }
 }
 
-function scheduleReaderSearch() {
-  if (readerDebounceTimer) {
-    clearTimeout(readerDebounceTimer);
-  }
-  readerDebounceTimer = setTimeout(() => {
-    fetchReaders();
-  }, 300);
+function openPicker(picker, event = null) {
+  if (picker.open || submitting.value) return;
+  picker.open = true;
+  picker.activeIndex = -1;
+  event?.target.select();
+  searchPicker(picker);
 }
 
-async function fetchBooks() {
-  if (bookDebounceTimer) {
-    clearTimeout(bookDebounceTimer);
-    bookDebounceTimer = null;
+function closePicker(picker) {
+  clearTimeout(picker.debounceTimer);
+  picker.open = false;
+  // Xóa trắng ô = bỏ chọn; gõ dở mà không chọn thì trả lại giá trị đang chọn.
+  if (picker.text.trim() === '' && picker.selected) {
+    setSelected(picker, null);
+  } else {
+    syncPickerText(picker);
   }
-  const reqId = ++bookRequestId;
-  bookLoading.value = true;
-  bookError.value = '';
+}
 
-  try {
-    const res = await apiRequest('loan.php', {
-      method: 'GET',
-      query: {
-        action: 'books',
-        q: bookQuery.value.trim(),
-        limit: 15,
-      },
-    });
-    if (isUnmounted || reqId !== bookRequestId) return;
-    books.value = Array.isArray(res?.data?.items) ? res.data.items : [];
-  } catch (err) {
-    if (isUnmounted || reqId !== bookRequestId) return;
-    if (await handleAuthError(err)) return;
-    books.value = [];
-    bookError.value = err?.message || 'Không thể tải danh sách sách có sẵn.';
-  } finally {
-    if (!isUnmounted && reqId === bookRequestId) {
-      bookLoading.value = false;
+function syncPickerText(picker) {
+  picker.text = picker.selected ? picker.optionLabel(picker.selected) : '';
+}
+
+function setSelected(picker, item) {
+  const changed = picker.selected?.id !== item?.id;
+  picker.selected = item;
+  syncPickerText(picker);
+  if (changed) {
+    fieldErrors[picker.field] = '';
+    if (picker === readerPicker) {
+      form.return_plan_date = item?.default_due_date || '';
+      fieldErrors.return_plan_date = '';
     }
   }
 }
 
-function scheduleBookSearch() {
-  if (bookDebounceTimer) {
-    clearTimeout(bookDebounceTimer);
+function selectItem(picker, item) {
+  setSelected(picker, item);
+  picker.open = false;
+}
+
+function handlePickerInput(picker) {
+  picker.open = true;
+  picker.activeIndex = -1;
+  clearTimeout(picker.debounceTimer);
+  picker.requestId += 1;
+  picker.loading = true;
+  picker.debounceTimer = setTimeout(
+    () => searchPicker(picker, picker.text),
+    300
+  );
+}
+
+function handlePickerKeydown(picker, event) {
+  if (event.isComposing) return;
+
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (!picker.open) {
+      openPicker(picker);
+      return;
+    }
+    const count = picker.items.length;
+    if (picker.loading || count === 0) return;
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    picker.activeIndex =
+      picker.activeIndex < 0 && step < 0
+        ? count - 1
+        : (picker.activeIndex + step + count) % count;
+    document
+      .getElementById(`${picker.inputId}-option-${picker.activeIndex}`)
+      ?.scrollIntoView({ block: 'nearest' });
+  } else if (event.key === 'Enter' && picker.open) {
+    event.preventDefault();
+    const item = picker.items[picker.activeIndex];
+    if (item && !picker.loading) selectItem(picker, item);
+  } else if (event.key === 'Escape' && picker.open) {
+    closePicker(picker);
   }
-  bookDebounceTimer = setTimeout(() => {
-    fetchBooks();
-  }, 300);
 }
 
-function selectReader(reader) {
-  if (!reader?.can_borrow || submitting.value) return;
-  selectedReader.value = reader;
-  form.user_id = reader.id;
-  form.return_plan_date = reader.default_due_date || '';
-  fieldErrors.user_id = '';
-  fieldErrors.return_plan_date = '';
-}
+// Đọc lại số liệu của mục đang chọn (sau khi lưu phiếu hoặc khi điều kiện đã đổi).
+async function refreshSelected(picker) {
+  const current = picker.selected;
+  if (!current) return;
+  picker.refreshing = true;
+  picker.error = '';
 
-function clearSelectedReader() {
-  if (submitting.value) return;
-  selectedReader.value = null;
-  form.user_id = null;
-}
-
-function selectBook(book) {
-  if (submitting.value) return;
-  selectedBook.value = book;
-  form.book_id = book.id;
-  fieldErrors.book_id = '';
-}
-
-function clearSelectedBook() {
-  if (submitting.value) return;
-  selectedBook.value = null;
-  form.book_id = null;
+  try {
+    const keyword = [...picker.refreshKeyword(current)].slice(0, 100).join('');
+    const items = await requestPickerItems(picker, keyword, 100);
+    if (isUnmounted || picker.selected?.id !== current.id) return;
+    const fresh = items.find((item) => item.id === current.id);
+    if (fresh) setSelected(picker, fresh);
+  } catch (err) {
+    if (isUnmounted) return;
+    if (await handleAuthError(err)) return;
+    picker.error = err?.message || 'Không thể cập nhật thông tin.';
+  } finally {
+    if (!isUnmounted) picker.refreshing = false;
+  }
 }
 
 async function handleValidate() {
   if (submitting.value) return;
   clearErrors();
 
-  let hasClientError = false;
-  if (!form.user_id) {
-    fieldErrors.user_id = 'Vui lòng chọn bạn đọc hợp lệ.';
-    hasClientError = true;
+  if (!readerPicker.selected) {
+    fieldErrors.user_id = 'Hãy chọn bạn đọc.';
   }
-  if (!form.book_id) {
-    fieldErrors.book_id = 'Vui lòng chọn sách hợp lệ.';
-    hasClientError = true;
+  if (!bookPicker.selected) {
+    fieldErrors.book_id = 'Hãy chọn sách.';
   }
-  if (hasClientError) {
+  fieldErrors.return_plan_date = getDueDateError();
+  if (
+    fieldErrors.user_id ||
+    fieldErrors.book_id ||
+    fieldErrors.return_plan_date
+  ) {
     return;
   }
 
@@ -866,9 +557,9 @@ async function handleValidate() {
       method: 'POST',
       query: { action: 'validate' },
       body: {
-        user_id: form.user_id,
-        book_id: form.book_id,
-        return_plan_date: form.return_plan_date || null,
+        user_id: readerPicker.selected.id,
+        book_id: bookPicker.selected.id,
+        return_plan_date: form.return_plan_date,
         description: form.description,
       },
       csrfToken: authStore.csrfToken,
@@ -928,7 +619,6 @@ async function handleCreate() {
     if (isUnmounted) return;
 
     createdTransaction.value = res?.data?.transaction ?? null;
-    successMessage.value = res?.message || 'Lập phiếu mượn thành công.';
     currentStep.value = 3;
   } catch (err) {
     if (isUnmounted) return;
@@ -941,8 +631,7 @@ async function handleCreate() {
         'Không thể lập phiếu mượn do điều kiện mượn đã thay đổi.'
       );
       currentStep.value = 1;
-      fetchReaders();
-      fetchBooks();
+      pickers.forEach(refreshSelected);
     } else {
       generalError.value =
         err?.message || 'Không thể lập phiếu mượn. Vui lòng thử lại.';
@@ -954,145 +643,85 @@ async function handleCreate() {
   }
 }
 
-function handleReset() {
+function borrowMoreForReader() {
   clearErrors();
-  selectedReader.value = null;
-  selectedBook.value = null;
-  form.user_id = null;
-  form.book_id = null;
-  form.return_plan_date = '';
+  setSelected(bookPicker, null);
+  form.return_plan_date = readerPicker.selected?.default_due_date || '';
   form.description = '';
   preview.value = null;
   createdTransaction.value = null;
-  successMessage.value = 'Lập phiếu mượn thành công.';
   currentStep.value = 1;
-  fetchReaders();
-  fetchBooks();
+  refreshSelected(readerPicker);
 }
 
 onMounted(() => {
-  fetchReaders();
-  fetchBooks();
+  pickers.forEach((picker) => searchPicker(picker));
 });
 
 onBeforeUnmount(() => {
   isUnmounted = true;
-  readerRequestId += 1;
-  bookRequestId += 1;
-  if (readerDebounceTimer) clearTimeout(readerDebounceTimer);
-  if (bookDebounceTimer) clearTimeout(bookDebounceTimer);
+  pickers.forEach((picker) => clearTimeout(picker.debounceTimer));
 });
 </script>
 
 <style scoped>
-.search-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.picker {
+  position: relative;
   max-width: 440px;
 }
 
-.search-row input[type="text"] {
-  flex: 1;
+.picker input[type="text"] {
   max-width: none;
 }
 
-.picker-wrap {
-  width: 100%;
-  max-height: 280px;
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  margin: 0 0 16px;
-}
-
-.picker-table {
+.picker-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
   margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(23, 50, 77, 0.18);
 }
 
-.picker-table tbody tr.is-selected td {
+.picker-option,
+.picker-note {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.picker-option {
+  cursor: pointer;
+}
+
+.picker-option.active {
   background: var(--sky-l);
 }
 
-.picker-table tbody tr.is-blocked td {
-  background: #fafafa;
+.picker-option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.picker-note {
   color: var(--muted);
 }
 
-.selected-box {
-  background: var(--sky-xl);
-  border: 1px solid var(--sky);
-  border-radius: 6px;
-  padding: 10px 14px;
-  margin: 0 0 12px;
+.picker-info {
+  color: var(--sky-d);
 }
 
-.selected-box-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+.static-value {
+  line-height: 32px;
 }
 
-.selected-box-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  margin-top: 6px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.selected-box-meta strong {
-  color: var(--ink);
-}
-
-.selected-book-info,
-.book-cell,
-.confirm-book-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.book-thumb {
-  width: 38px;
-  height: 52px;
-  object-fit: cover;
-  border-radius: 4px;
-  border: 1px solid var(--line);
-  flex: none;
-  background: var(--sky-xl);
-}
-
-.book-thumb-placeholder {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.status-stack {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.block-reason {
-  font-size: 12px;
-  color: var(--danger);
-  margin-top: 3px;
-}
-
-.hint {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.btn-sm {
-  padding: 3px 10px;
-  font-size: 12px;
+.fr input[readonly] {
+  max-width: 440px;
 }
 </style>

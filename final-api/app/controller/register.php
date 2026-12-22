@@ -28,23 +28,39 @@ class RegisterController
     public function create(array $input): void
     {
         $this->ensureNotLoggedInUser();
-        $data = $this->validateInput($input, false);
+        $submittedAvatar = isset($input['avatar']) && is_string($input['avatar'])
+            ? trim($input['avatar'])
+            : '';
 
-        $oldAvatar = $this->userModel->deleteExpiredUnactivatedByEmail($data['email']);
-        if ($oldAvatar !== null && $oldAvatar !== '' && $oldAvatar !== $data['avatar']) {
-            upload_delete_file('avatar', $oldAvatar);
+        try {
+            $data = $this->validateInput($input, false);
+
+            $oldAvatar = $this->userModel->deleteExpiredUnactivatedByEmail($data['email']);
+            if ($oldAvatar !== null && $oldAvatar !== '' && $oldAvatar !== $data['avatar']) {
+                upload_delete_file('avatar', $oldAvatar);
+            }
+
+            $token = bin2hex(random_bytes(32));
+            $passwordHash = password_hash($data['password'], PASSWORD_DEFAULT);
+
+            $created = $this->userModel->createSelfRegistered(
+                $data['email'],
+                $passwordHash,
+                $data['name'],
+                $data['avatar'],
+                $token
+            );
+        } catch (Throwable $exception) {
+            upload_discard_pending('avatar', $submittedAvatar);
+            // Two simultaneous registrations can both pass validation; the unique key rejects the second.
+            if ($exception instanceof PDOException
+                && (string) ($exception->errorInfo[0] ?? $exception->getCode()) === '23000') {
+                throw new ApiException(422, 'Dữ liệu đăng ký không hợp lệ.', [
+                    'email' => 'Email đã được đăng ký.',
+                ]);
+            }
+            throw $exception;
         }
-
-        $token = bin2hex(random_bytes(32));
-        $passwordHash = password_hash($data['password'], PASSWORD_DEFAULT);
-
-        $created = $this->userModel->createSelfRegistered(
-            $data['email'],
-            $passwordHash,
-            $data['name'],
-            $data['avatar'],
-            $token
-        );
 
         $activateUrl = mail_app_frontend_url() . '/activate?token=' . $token;
         $body = "Xin chào {$data['name']},\n"
@@ -57,9 +73,7 @@ class RegisterController
             if (isset($created['id'])) {
                 $this->userModel->deleteById((int) $created['id']);
             }
-            if ($data['avatar'] !== '') {
-                upload_delete_file('avatar', $data['avatar']);
-            }
+            upload_discard_pending('avatar', $data['avatar']);
             error_log(sprintf(
                 '[register] Failed to send activation email for user_id=%d.',
                 isset($created['id']) ? (int) $created['id'] : 0
@@ -67,6 +81,7 @@ class RegisterController
             throw new ApiException(500, 'Không gửi được email kích hoạt, vui lòng thử lại sau.');
         }
 
+        upload_consume_pending('avatar', $data['avatar']);
         json_response(
             true,
             "Đăng ký thành công. Email kích hoạt đã được gửi tới {$data['email']}. Vui lòng bấm vào liên kết trong email trong vòng 24 giờ.",
@@ -143,7 +158,7 @@ class RegisterController
                 if ($candidate !== '') {
                     $validAvatar = $isValidateOnly
                         ? upload_is_valid_filename($candidate)
-                        : upload_file_exists('avatar', $candidate);
+                        : upload_is_pending('avatar', $candidate);
                     if (!$validAvatar) {
                         $errors['avatar'] = 'Avatar phải là ảnh jpg, jpeg, png hoặc gif.';
                     } else {

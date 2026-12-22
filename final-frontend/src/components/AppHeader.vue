@@ -61,6 +61,9 @@
         >
           {{ loggingOut ? 'Đang đăng xuất...' : 'Logout' }}
         </button>
+        <div v-if="logoutError" class="dd-t" role="alert">
+          <span class="field-error">{{ logoutError }}</span>
+        </div>
       </div>
     </div>
   </header>
@@ -77,6 +80,7 @@ const accRef = ref(null);
 const menuOpen = ref(false);
 const avatarBroken = ref(false);
 const loggingOut = ref(false);
+const logoutError = ref('');
 
 const homePath = computed(() => {
   if (!authStore.authenticated) return '/login';
@@ -108,6 +112,7 @@ watch(userAvatarSrc, () => {
 });
 
 function toggleMenu() {
+  logoutError.value = '';
   menuOpen.value = !menuOpen.value;
 }
 
@@ -131,9 +136,16 @@ function handleKeydown(event) {
 async function handleLogout() {
   if (loggingOut.value) return;
   loggingOut.value = true;
+  logoutError.value = '';
   closeMenu();
   try {
-    await authStore.logout();
+    try {
+      await authStore.logout();
+    } catch {
+      logoutError.value = 'Không thể đăng xuất. Vui lòng thử lại.';
+      menuOpen.value = true;
+      return;
+    }
     await router.push('/login');
   } finally {
     loggingOut.value = false;

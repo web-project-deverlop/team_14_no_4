@@ -189,8 +189,14 @@ class UserModel
             return null;
         }
 
-        $deleteStmt = $this->pdo->prepare('DELETE FROM users WHERE id = :id AND status = 0');
+        // Repeat the full condition: the account may have been activated or replaced since the SELECT.
+        $deleteStmt = $this->pdo->prepare(
+            'DELETE FROM users WHERE id = :id AND status = 0 AND created < NOW() - INTERVAL 1 DAY'
+        );
         $deleteStmt->execute([':id' => (int) $row['id']]);
+        if ($deleteStmt->rowCount() === 0) {
+            return null;
+        }
 
         $avatar = $row['avatar'] ?? null;
         return is_string($avatar) && $avatar !== '' ? $avatar : null;

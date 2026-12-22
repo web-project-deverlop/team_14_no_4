@@ -3,13 +3,7 @@
 
   <main class="page-stage">
     <section class="blk">
-      <div class="page-head">
-        <h3>NGƯỜI DÙNG &gt; TÌM KIẾM</h3>
-        <div class="page-head-actions">
-          <router-link to="/admin" class="btn">Trang chủ</router-link>
-          <router-link to="/admin/users/create" class="btn pri">+ Thêm mới</router-link>
-        </div>
-      </div>
+      <h3>NGƯỜI DÙNG &gt; TÌM KIẾM</h3>
 
       <form class="search-form" novalidate @submit.prevent="handleSearch">
         <div class="fr">
@@ -21,7 +15,7 @@
               name="type"
               :disabled="loading"
             >
-              <option value="">Tất cả</option>
+              <option value="">-- Chọn --</option>
               <option value="1">Giáo viên</option>
               <option value="2">Sinh viên</option>
             </select>
@@ -37,7 +31,7 @@
               name="status"
               :disabled="loading"
             >
-              <option value="">Tất cả</option>
+              <option value="">-- Chọn --</option>
               <option value="0">Chưa kích hoạt</option>
               <option value="1">Hoạt động</option>
               <option value="2">Bị khóa</option>
@@ -53,7 +47,6 @@
               v-model="filters.q"
               type="text"
               name="q"
-              placeholder="Nhập mã, họ tên hoặc email..."
               :disabled="loading"
             />
           </div>
@@ -63,7 +56,7 @@
           <label for="user-filter-reset">Yêu cầu reset</label>
           <div class="ctl">
             <div class="ctl-row">
-              <label class="checkbox-inline" for="user-filter-reset">
+              <label class="opt" for="user-filter-reset">
                 <input
                   id="user-filter-reset"
                   v-model="filters.reset_requested"
@@ -71,7 +64,7 @@
                   name="reset_requested"
                   :disabled="loading"
                 />
-                <span>Chỉ hiển thị người dùng yêu cầu cấp lại mật khẩu</span>
+                Chỉ hiển thị user đang yêu cầu reset mật khẩu
               </label>
             </div>
           </div>
@@ -108,14 +101,19 @@
         </button>
       </div>
 
-      <p class="count">Số người dùng tìm thấy: {{ pagination.total }}</p>
+      <div class="cnt-row">
+        <p class="count">Số người dùng tìm thấy: {{ pagination.total }}</p>
+        <span class="list-links">
+          <router-link to="/admin/users/create">Thêm mới</router-link>
+          <router-link to="/admin">Trang chủ</router-link>
+        </span>
+      </div>
 
       <div class="table-wrap">
         <table class="lst">
           <thead>
             <tr>
               <th>STT</th>
-              <th>Avatar</th>
               <th>Mã</th>
               <th>Tên người dùng</th>
               <th>Email</th>
@@ -126,51 +124,49 @@
           </thead>
           <tbody>
             <tr v-if="loading && items.length === 0">
-              <td colspan="8" class="empty-cell">Đang tải danh sách người dùng...</td>
+              <td colspan="7" class="empty-cell">Đang tải danh sách người dùng...</td>
             </tr>
             <tr v-else-if="!loading && items.length === 0">
-              <td colspan="8" class="empty-cell">Không tìm thấy người dùng nào.</td>
+              <td colspan="7" class="empty-cell">Không tìm thấy người dùng nào.</td>
             </tr>
             <tr v-for="(item, idx) in items" v-else :key="item.id">
               <td>{{ (pagination.page - 1) * pagination.per_page + idx + 1 }}</td>
-              <td>
-                <button
-                  v-if="getAvatarSrc(item)"
-                  type="button"
-                  class="avatar-thumb-btn"
-                  :title="`Xem ảnh đại diện của ${item.name || item.email}`"
-                  @click="openLightbox(item)"
-                >
-                  <img
-                    :src="getAvatarSrc(item)"
-                    :alt="item.name || item.email"
-                    class="avatar-thumb-img"
-                    @error="markAvatarBroken(item.id)"
-                  />
-                </button>
-                <span v-else class="av" aria-hidden="true">
-                  <svg viewBox="0 0 40 40">
-                    <rect width="40" height="40" fill="#C9CED6" />
-                    <circle cx="20" cy="15.5" r="7.5" fill="#fff" fill-opacity="0.85" />
-                    <path
-                      d="M5 40c1.2-9 7.6-13.5 15-13.5S33.8 31 35 40z"
-                      fill="#fff"
-                      fill-opacity="0.85"
-                    />
-                  </svg>
-                </span>
-              </td>
               <td>{{ item.user_code || '(chưa cấp)' }}</td>
-              <td>{{ item.name }}</td>
+              <td>
+                <div class="name-cell">
+                  <button
+                    v-if="getAvatarSrc(item)"
+                    type="button"
+                    class="avatar-thumb-btn"
+                    :title="`Xem ảnh đại diện của ${item.name || item.email}`"
+                    @click="openLightbox(item)"
+                  >
+                    <img
+                      :src="getAvatarSrc(item)"
+                      :alt="item.name || item.email"
+                      class="avatar-thumb-img"
+                      @error="markAvatarBroken(item.id)"
+                    />
+                  </button>
+                  <span v-else class="av name-av" aria-hidden="true">
+                    <svg viewBox="0 0 40 40">
+                      <rect width="40" height="40" fill="#C9CED6" />
+                      <circle cx="20" cy="15.5" r="7.5" fill="#fff" fill-opacity="0.85" />
+                      <path
+                        d="M5 40c1.2-9 7.6-13.5 15-13.5S33.8 31 35 40z"
+                        fill="#fff"
+                        fill-opacity="0.85"
+                      />
+                    </svg>
+                  </span>
+                  <span>{{ item.name }}</span>
+                </div>
+              </td>
               <td>{{ item.email }}</td>
               <td>{{ formatUserType(item.type) }}</td>
-              <td>
-                <span class="tg" :class="statusBadgeClass(item.status)">
-                  {{ formatUserStatus(item.status) }}
-                </span>
-              </td>
+              <td>{{ formatUserStatus(item.status) }}</td>
               <td class="act">
-                <router-link :to="'/admin/users/' + item.id + '/edit'" class="btn sm">Sửa</router-link>
+                <router-link :to="'/admin/users/' + item.id + '/edit'" class="btn">Sửa</router-link>
                 <button
                   v-if="Number(item.reset_requested) === 1"
                   type="button"
@@ -200,7 +196,7 @@
                 </button>
                 <button
                   type="button"
-                  class="btn danger"
+                  class="btn"
                   :disabled="actionLoading"
                   @click="openActionDialog('delete', item)"
                 >
@@ -218,6 +214,7 @@
         :total="pagination.total"
         :total-pages="pagination.total_pages"
         :per-page-options="[10, 20]"
+        :disabled="loading"
         @change="handlePaginationChange"
       />
     </section>
@@ -374,13 +371,6 @@ function formatUserStatus(status) {
   return 'Không xác định';
 }
 
-function statusBadgeClass(status) {
-  const code = Number(status);
-  if (code === 1) return 'ok';
-  if (code === 2) return 'qh';
-  return 'mot';
-}
-
 function openLightbox(item) {
   const src = getAvatarSrc(item);
   if (!src) return;
@@ -535,50 +525,14 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-bottom: 10px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-}
-
-.page-head h3 {
-  margin: 0;
-  font-size: 15px;
-  color: var(--sky-d);
-  letter-spacing: 0.02em;
-}
-
-.page-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.list-links {
+  display: inline-flex;
+  gap: 14px;
+  font-size: 13px;
 }
 
 .search-form {
   margin-bottom: 8px;
-}
-
-.checkbox-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.checkbox-inline input[type="checkbox"] {
-  width: 15px;
-  height: 15px;
-  margin: 0;
-  cursor: pointer;
 }
 
 .alert-dismissible {
@@ -598,28 +552,30 @@ onMounted(() => {
   padding: 0 4px;
 }
 
-.table-wrap {
-  overflow-x: auto;
+.name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.empty-cell {
-  text-align: center;
-  color: var(--muted);
-  padding: 18px 12px;
+.name-av {
+  width: 24px;
+  height: 24px;
 }
 
 .avatar-thumb-btn {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 50%;
   overflow: hidden;
   background: #fff;
-  cursor: pointer;
+  cursor: zoom-in;
 }
 
 .avatar-thumb-btn:hover {

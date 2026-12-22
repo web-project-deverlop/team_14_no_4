@@ -100,7 +100,12 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .lightbox-dlg {
-  width: min(680px, 100%);
+  width: min(820px, 100%);
+  padding: 0 20px 14px;
+}
+
+.lightbox-dlg .dlg-h {
+  margin: 0 -20px 16px;
 }
 
 .lightbox-body {

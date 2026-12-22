@@ -29,11 +29,30 @@
                 :class="{ 'has-error': Boolean(fieldErrors.category_id) }"
                 :disabled="submitting"
               >
-                <option value="">— Chọn thể loại —</option>
+                <option value="">-- Chọn --</option>
                 <option v-for="cat in categories" :key="cat.id" :value="String(cat.id)">
-                  {{ formatCategoryLabel(cat) }}
+                  {{ cat.name }}
                 </option>
               </select>
+            </div>
+          </div>
+
+          <div class="fr">
+            <label for="book-edit-isbn">ISBN</label>
+            <div class="ctl">
+              <div v-if="fieldErrors.isbn" class="field-error" role="alert">
+                {{ fieldErrors.isbn }}
+              </div>
+              <input
+                id="book-edit-isbn"
+                v-model="form.isbn"
+                type="text"
+                name="isbn"
+                autocomplete="off"
+                :class="{ 'has-error': Boolean(fieldErrors.isbn) }"
+                :disabled="submitting"
+              />
+              <span class="hint">Không bắt buộc; gồm đúng 10 hoặc 13 chữ số (có thể kèm dấu gạch ngang)</span>
             </div>
           </div>
 
@@ -76,25 +95,6 @@
           </div>
 
           <div class="fr">
-            <label for="book-edit-isbn">ISBN</label>
-            <div class="ctl">
-              <div v-if="fieldErrors.isbn" class="field-error" role="alert">
-                {{ fieldErrors.isbn }}
-              </div>
-              <input
-                id="book-edit-isbn"
-                v-model="form.isbn"
-                type="text"
-                name="isbn"
-                autocomplete="off"
-                :class="{ 'has-error': Boolean(fieldErrors.isbn) }"
-                :disabled="submitting"
-              />
-              <span class="hint">Không bắt buộc; gồm đúng 10 hoặc 13 chữ số (có thể kèm dấu gạch ngang)</span>
-            </div>
-          </div>
-
-          <div class="fr">
             <label for="book-edit-publisher">Nhà xuất bản</label>
             <div class="ctl">
               <div v-if="fieldErrors.publisher" class="field-error" role="alert">
@@ -129,7 +129,7 @@
                 :class="{ 'has-error': Boolean(fieldErrors.publish_year) }"
                 :disabled="submitting"
               />
-              <span class="hint">Không bắt buộc; số nguyên từ 1000 đến {{ maxPublishYear }}</span>
+              <span class="hint">Không bắt buộc; số nguyên từ 1900 đến {{ maxPublishYear }}</span>
             </div>
           </div>
 
@@ -169,28 +169,10 @@
                 :disabled="submitting"
               />
               <span class="hint">
-                Số nguyên từ 1 đến 10000<template v-if="borrowedCount > 0">
+                Số nguyên từ 1 đến 999<template v-if="borrowedCount > 0">
                   (tối thiểu {{ borrowedCount }} vì đang có {{ borrowedCount }} cuốn được mượn)
                 </template>
               </span>
-            </div>
-          </div>
-
-          <div class="fr">
-            <label for="book-edit-description">Mô tả chi tiết</label>
-            <div class="ctl">
-              <div v-if="fieldErrors.description" class="field-error" role="alert">
-                {{ fieldErrors.description }}
-              </div>
-              <textarea
-                id="book-edit-description"
-                v-model="form.description"
-                name="description"
-                rows="4"
-                :class="{ 'has-error': Boolean(fieldErrors.description) }"
-                :disabled="submitting"
-              ></textarea>
-              <span class="hint">Không bắt buộc; tối đa 2000 ký tự</span>
             </div>
           </div>
 
@@ -240,6 +222,24 @@
             </div>
           </div>
 
+          <div class="fr">
+            <label for="book-edit-description">Mô tả</label>
+            <div class="ctl">
+              <div v-if="fieldErrors.description" class="field-error" role="alert">
+                {{ fieldErrors.description }}
+              </div>
+              <textarea
+                id="book-edit-description"
+                v-model="form.description"
+                name="description"
+                rows="5"
+                :class="{ 'has-error': Boolean(fieldErrors.description) }"
+                :disabled="submitting"
+              ></textarea>
+              <span class="hint">Không bắt buộc; tối đa 2000 ký tự</span>
+            </div>
+          </div>
+
           <div class="btns">
             <button type="submit" class="btn pri" :disabled="submitting">
               {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
@@ -270,6 +270,18 @@
         </div>
 
         <div class="fr">
+          <label for="confirm-edit-isbn">ISBN</label>
+          <div class="ctl">
+            <input
+              id="confirm-edit-isbn"
+              type="text"
+              :value="confirmedData.isbn || '(Không có)'"
+              readonly
+            />
+          </div>
+        </div>
+
+        <div class="fr">
           <label for="confirm-edit-name">Tên sách</label>
           <div class="ctl">
             <input id="confirm-edit-name" type="text" :value="confirmedData.name" readonly />
@@ -280,18 +292,6 @@
           <label for="confirm-edit-author">Tác giả</label>
           <div class="ctl">
             <input id="confirm-edit-author" type="text" :value="confirmedData.author" readonly />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="confirm-edit-isbn">ISBN</label>
-          <div class="ctl">
-            <input
-              id="confirm-edit-isbn"
-              type="text"
-              :value="confirmedData.isbn || '(Không có)'"
-              readonly
-            />
           </div>
         </div>
 
@@ -344,18 +344,6 @@
         </div>
 
         <div class="fr">
-          <label for="confirm-edit-description">Mô tả chi tiết</label>
-          <div class="ctl">
-            <textarea
-              id="confirm-edit-description"
-              rows="4"
-              :value="confirmedData.description || ''"
-              readonly
-            ></textarea>
-          </div>
-        </div>
-
-        <div class="fr">
           <label>Ảnh bìa</label>
           <div class="ctl">
             <div v-if="coverPreviewUrl" class="cover-preview-wrap">
@@ -376,6 +364,18 @@
               <span class="cover-filename">(Giữ ảnh cũ)</span>
             </div>
             <input v-else type="text" value="(Không có)" readonly />
+          </div>
+        </div>
+
+        <div class="fr">
+          <label for="confirm-edit-description">Mô tả</label>
+          <div class="ctl">
+            <textarea
+              id="confirm-edit-description"
+              rows="5"
+              :value="confirmedData.description || ''"
+              readonly
+            ></textarea>
           </div>
         </div>
 
@@ -401,136 +401,17 @@
 
       <!-- Step 3: Complete -->
       <template v-else>
-        <div class="alert alert-success" role="status">
-          {{ successMessage }}
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-category">Thể loại</label>
-          <div class="ctl">
-            <input
-              id="done-edit-category"
-              type="text"
-              :value="formatSavedCategory(updatedBook)"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-name">Tên sách</label>
-          <div class="ctl">
-            <input id="done-edit-name" type="text" :value="updatedBook.name" readonly />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-author">Tác giả</label>
-          <div class="ctl">
-            <input id="done-edit-author" type="text" :value="updatedBook.author" readonly />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-isbn">ISBN</label>
-          <div class="ctl">
-            <input
-              id="done-edit-isbn"
-              type="text"
-              :value="updatedBook.isbn || '(Không có)'"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-publisher">Nhà xuất bản</label>
-          <div class="ctl">
-            <input
-              id="done-edit-publisher"
-              type="text"
-              :value="updatedBook.publisher || '(Không có)'"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-year">Năm xuất bản</label>
-          <div class="ctl">
-            <input
-              id="done-edit-year"
-              type="text"
-              :value="updatedBook.publish_year ? String(updatedBook.publish_year) : '(Không có)'"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-shelf">Vị trí kệ</label>
-          <div class="ctl">
-            <input
-              id="done-edit-shelf"
-              type="text"
-              :value="updatedBook.shelf || '(Không có)'"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-quantity">Số lượng</label>
-          <div class="ctl">
-            <input
-              id="done-edit-quantity"
-              type="text"
-              :value="String(updatedBook.quantity)"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-description">Mô tả chi tiết</label>
-          <div class="ctl">
-            <textarea
-              id="done-edit-description"
-              rows="4"
-              :value="updatedBook.description || ''"
-              readonly
-            ></textarea>
-          </div>
-        </div>
-
-        <div v-if="updatedCoverSrc" class="fr">
-          <label>Ảnh bìa</label>
-          <div class="ctl">
-            <div class="cover-preview-wrap">
-              <img
-                :src="updatedCoverSrc"
-                alt="Ảnh bìa sách"
-                class="cover-preview-img"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="btns">
-          <router-link to="/admin" class="btn pri">
-            Trở về trang chủ
-          </router-link>
-          <router-link to="/admin/books" class="btn">
-            Xem danh sách sách
-          </router-link>
-        </div>
+        <p class="msg" role="status">{{ successMessage }}</p>
+        <p class="center">
+          <router-link to="/admin">Trở về trang chủ</router-link>
+        </p>
       </template>
     </section>
   </main>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import StepHeader from '../../components/StepHeader.vue';
@@ -540,7 +421,7 @@ import { authStore } from '../../stores/auth';
 const route = useRoute();
 const router = useRouter();
 
-const maxPublishYear = new Date().getFullYear() + 1;
+const maxPublishYear = new Date().getFullYear();
 
 const bookId = ref(null);
 const loadingInitial = ref(true);
@@ -548,7 +429,7 @@ const categories = ref([]);
 const currentStep = ref(1);
 const submitting = ref(false);
 const generalError = ref('');
-const successMessage = ref('Bạn đã cập nhật sách thành công.');
+const successMessage = ref('Bạn đã cập nhật thành công sách.');
 
 const borrowedCount = ref(0);
 const fileInputRef = ref(null);
@@ -556,7 +437,6 @@ const selectedFile = ref(null);
 const coverPreviewUrl = ref('');
 const existingCover = ref('');
 const existingCoverBroken = ref(false);
-const updatedCoverSrc = ref('');
 
 const form = reactive({
   category_id: '',
@@ -580,21 +460,6 @@ const confirmedData = reactive({
   shelf: '',
   quantity: '',
   description: '',
-});
-
-const updatedBook = reactive({
-  category_id: '',
-  category_code: '',
-  category_name: '',
-  isbn: '',
-  name: '',
-  author: '',
-  publisher: '',
-  publish_year: '',
-  shelf: '',
-  quantity: '',
-  description: '',
-  cover: '',
 });
 
 const fieldErrors = reactive({
@@ -646,22 +511,9 @@ function parsePositiveId(raw) {
   return Number.isSafeInteger(num) && num > 0 ? num : null;
 }
 
-function formatCategoryLabel(cat) {
-  if (!cat) return '';
-  return cat.code ? `${cat.code} — ${cat.name}` : cat.name;
-}
-
 function getCategoryDisplayName(categoryId) {
   const found = categories.value.find((c) => String(c.id) === String(categoryId));
-  return found ? formatCategoryLabel(found) : String(categoryId || '');
-}
-
-function formatSavedCategory(book) {
-  if (book.category_code && book.category_name) {
-    return `${book.category_code} — ${book.category_name}`;
-  }
-  if (book.category_name) return book.category_name;
-  return getCategoryDisplayName(book.category_id);
+  return found ? found.name : String(categoryId || '');
 }
 
 function handleFileChange(event) {
@@ -755,6 +607,8 @@ async function loadInitialData() {
       }),
     ]);
 
+    if (bookId.value !== parsedId) return;
+
     const book = bookRes?.data?.book;
     if (!book || typeof book !== 'object') {
       await router.replace('/admin/books');
@@ -786,6 +640,7 @@ async function loadInitialData() {
     existingCover.value = String(book.cover ?? '').trim();
     existingCoverBroken.value = false;
   } catch (err) {
+    if (bookId.value !== parsedId) return;
     if (await handleAuthError(err)) return;
     if (err?.status === 404 || err?.status === 400) {
       await router.replace('/admin/books');
@@ -793,7 +648,7 @@ async function loadInitialData() {
     }
     generalError.value = err?.message || 'Không thể tải thông tin sách.';
   } finally {
-    loadingInitial.value = false;
+    if (bookId.value === parsedId) loadingInitial.value = false;
   }
 }
 
@@ -959,32 +814,7 @@ async function handleUpdate() {
       csrfToken: authStore.csrfToken,
     });
 
-    const saved = res?.data?.book ?? {};
-    updatedBook.category_id =
-      saved.category_id !== undefined && saved.category_id !== null
-        ? String(saved.category_id)
-        : confirmedData.category_id;
-    updatedBook.category_code = saved.category_code ?? '';
-    updatedBook.category_name = saved.category_name ?? '';
-    updatedBook.isbn = saved.isbn ?? confirmedData.isbn;
-    updatedBook.name = saved.name ?? confirmedData.name;
-    updatedBook.author = saved.author ?? confirmedData.author;
-    updatedBook.publisher = saved.publisher ?? confirmedData.publisher;
-    updatedBook.publish_year =
-      saved.publish_year !== undefined && saved.publish_year !== null
-        ? String(saved.publish_year)
-        : confirmedData.publish_year;
-    updatedBook.shelf = saved.shelf ?? confirmedData.shelf;
-    updatedBook.quantity =
-      saved.quantity !== undefined && saved.quantity !== null
-        ? String(saved.quantity)
-        : confirmedData.quantity;
-    updatedBook.description = saved.description ?? confirmedData.description;
-    updatedBook.cover = saved.cover ?? (uploadedFilename || existingCover.value);
-
-    updatedCoverSrc.value =
-      coverPreviewUrl.value || buildAssetUrl(updatedBook.cover, 'cover');
-    successMessage.value = res?.message || 'Bạn đã cập nhật sách thành công.';
+    successMessage.value = res?.message || 'Bạn đã cập nhật thành công sách.';
     currentStep.value = 3;
   } catch (err) {
     if (await handleAuthError(err)) return;
@@ -1012,6 +842,17 @@ async function handleUpdate() {
 onMounted(() => {
   loadInitialData();
 });
+
+// The component is reused when only the id changes; the id is undefined while leaving the page.
+watch(
+  () => route.params.id,
+  (nextId) => {
+    if (nextId === undefined) return;
+    clearSelectedFile();
+    currentStep.value = 1;
+    loadInitialData();
+  }
+);
 
 onBeforeUnmount(() => {
   revokePreviewUrl();

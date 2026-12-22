@@ -35,8 +35,7 @@
           </button>
           <button
             type="button"
-            class="btn"
-            :class="danger ? 'danger' : 'pri'"
+            class="btn pri"
             :disabled="loading"
             @click="handleConfirm"
           >

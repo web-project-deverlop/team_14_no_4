@@ -2,44 +2,23 @@
   <div class="activate-page">
     <AppHeader />
 
-    <main class="page-stage narrow">
+    <main class="page-stage">
       <section class="blk">
-        <h3>USER &gt; KÍCH HOẠT EMAIL</h3>
+        <h3>{{ heading }}</h3>
 
         <div v-if="loading" class="activate-loading" role="status">
           <span class="spinner" aria-hidden="true"></span>
           <span>Đang kiểm tra liên kết kích hoạt...</span>
         </div>
 
-        <template v-else-if="state === 'success'">
-          <div class="alert alert-success" role="status">
-            {{ message }}
-          </div>
-          <div class="btns">
-            <router-link to="/login" class="btn pri">Đăng nhập</router-link>
-          </div>
-        </template>
-
-        <template v-else-if="state === 'expired'">
-          <div class="alert alert-error" role="alert">
-            {{ message }}
-          </div>
-          <div class="btns">
-            <router-link to="/register" class="btn pri">
-              Đăng ký lại
-            </router-link>
-          </div>
-        </template>
-
         <template v-else>
-          <div class="alert alert-error" role="alert">
-            {{ message }}
-          </div>
-          <div class="btns">
-            <router-link to="/login" class="btn">
-              Về trang đăng nhập
-            </router-link>
-          </div>
+          <p class="msg" :role="state === 'success' ? 'status' : 'alert'">{{ message }}</p>
+          <p v-if="state === 'success'" class="center">
+            <router-link to="/login">Đăng nhập</router-link>
+          </p>
+          <p v-else-if="state === 'expired'" class="center">
+            <router-link to="/register">Đăng ký</router-link>
+          </p>
         </template>
       </section>
     </main>
@@ -47,7 +26,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import { apiRequest } from '../../services/api';
@@ -58,6 +37,18 @@ const loading = ref(true);
 const state = ref('invalid');
 const message = ref('');
 
+const INVALID_MESSAGE = 'Liên kết kích hoạt không hợp lệ hoặc đã được sử dụng.';
+
+const HEADINGS = {
+  success: 'THÀNH CÔNG',
+  invalid: 'LIÊN KẾT KHÔNG HỢP LỆ',
+  expired: 'LIÊN KẾT HẾT HẠN',
+};
+
+const heading = computed(() =>
+  loading.value ? 'KÍCH HOẠT EMAIL' : HEADINGS[state.value] || 'KÍCH HOẠT EMAIL'
+);
+
 onMounted(async () => {
   const rawToken = route.query.token;
   const token = Array.isArray(rawToken)
@@ -66,7 +57,7 @@ onMounted(async () => {
 
   if (!token) {
     state.value = 'invalid';
-    message.value = 'Liên kết kích hoạt không hợp lệ hoặc thiếu mã kích hoạt.';
+    message.value = INVALID_MESSAGE;
     loading.value = false;
     return;
   }
@@ -83,10 +74,16 @@ onMounted(async () => {
     const code = err?.code ?? err?.status;
     if (code === 410) {
       state.value = 'expired';
-      message.value = err?.message || 'Liên kết kích hoạt đã hết hạn.';
-    } else {
+      message.value =
+        err?.message || 'Liên kết kích hoạt đã hết hạn. Vui lòng đăng ký lại.';
+    } else if (code === 400) {
       state.value = 'invalid';
-      message.value = err?.message || 'Liên kết kích hoạt không hợp lệ.';
+      message.value = err?.message || INVALID_MESSAGE;
+    } else {
+      // Loi mang / may chu: chua biet lien ket co hop le hay khong.
+      state.value = 'error';
+      message.value =
+        err?.message || 'Không thể kiểm tra liên kết kích hoạt. Vui lòng thử lại.';
     }
   } finally {
     loading.value = false;

@@ -51,28 +51,13 @@ class LedgerController
     }
 
     /**
-     * @return array{status: string, overdue_group: string, book: string, reader: string, from_date: ?string, to_date: ?string}
+     * @return array{statuses: list<string>, overdue_group: string, book: string, reader: string, from_date: ?string, to_date: ?string}
      */
     private function parseFilters(array $query): array
     {
         $errors = [];
 
-        $allowedStatuses = ['active', 'borrowing', 'overdue', 'returned', 'returned_late', 'all'];
-        $status = 'active';
-        if (array_key_exists('status', $query) && $query['status'] !== null) {
-            if (!is_string($query['status'])) {
-                $errors['status'] = 'Trạng thái lọc không hợp lệ.';
-            } else {
-                $trimmedStatus = trim($query['status']);
-                if ($trimmedStatus !== '') {
-                    if (!in_array($trimmedStatus, $allowedStatuses, true)) {
-                        $errors['status'] = 'Trạng thái chỉ chấp nhận: active, borrowing, overdue, returned, returned_late, all.';
-                    } else {
-                        $status = $trimmedStatus;
-                    }
-                }
-            }
-        }
+        $statuses = $this->parseStatuses($query, $errors);
 
         $allowedOverdueGroups = ['', '1-3', '4-7', '8-14', '>14'];
         $overdueGroup = '';
@@ -95,7 +80,7 @@ class LedgerController
         $toDate = $this->parseDateParam($query, 'to_date', 'Ngày mượn đến', $errors);
 
         if ($fromDate !== null && $toDate !== null && $fromDate > $toDate) {
-            $errors['to_date'] = 'Ngày mượn đến phải lớn hơn hoặc bằng ngày mượn từ.';
+            $errors['to_date'] = 'Ngày mượn từ phải trước hoặc bằng ngày mượn đến.';
         }
 
         if ($errors !== []) {
@@ -103,13 +88,53 @@ class LedgerController
         }
 
         return [
-            'status' => $status,
+            'statuses' => $statuses,
             'overdue_group' => $overdueGroup,
             'book' => $book,
             'reader' => $reader,
             'from_date' => $fromDate,
             'to_date' => $toDate,
         ];
+    }
+
+    /**
+     * status nhan mot hoac nhieu gia tri cach nhau dau phay, vd status=borrowing,overdue.
+     * Gia tri gop cu van dung duoc: active = borrowing,overdue; all = borrowing,overdue,returned.
+     *
+     * @param array<string, string> $errors
+     * @return list<string>
+     */
+    private function parseStatuses(array $query, array &$errors): array
+    {
+        $aliases = [
+            'active' => ['borrowing', 'overdue'],
+            'all' => ['borrowing', 'overdue', 'returned'],
+            'borrowing' => ['borrowing'],
+            'overdue' => ['overdue'],
+            'returned' => ['returned'],
+            'returned_late' => ['returned_late'],
+        ];
+
+        $raw = $query['status'] ?? '';
+        if (!is_string($raw)) {
+            $errors['status'] = 'Tình trạng lọc không hợp lệ.';
+            return $aliases['active'];
+        }
+
+        $statuses = [];
+        foreach (explode(',', $raw) as $part) {
+            $part = trim($part);
+            if ($part === '') {
+                continue;
+            }
+            if (!isset($aliases[$part])) {
+                $errors['status'] = 'Tình trạng chỉ chấp nhận: active, borrowing, overdue, returned, returned_late, all.';
+                return $aliases['active'];
+            }
+            array_push($statuses, ...$aliases[$part]);
+        }
+
+        return $statuses === [] ? $aliases['active'] : array_values(array_unique($statuses));
     }
 
     /**

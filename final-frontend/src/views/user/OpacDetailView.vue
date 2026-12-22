@@ -43,28 +43,18 @@
         <div class="detail-info-col">
           <h2 class="detail-title">{{ book.name }}</h2>
 
-          <div class="detail-status-row">
-            <span v-if="Number(book.available_count) > 0" class="tg ok">Còn sách</span>
-            <template v-else>
-              <span class="tg qh">Hết sách</span>
-              <span v-if="book.expected_return_date" class="detail-return-note">
-                Dự kiến trả: <strong>{{ book.expected_return_date }}</strong>
-              </span>
-            </template>
-          </div>
-
           <dl class="detail-meta">
             <div class="meta-row">
               <dt>Tác giả</dt>
               <dd>{{ book.author }}</dd>
             </div>
             <div class="meta-row">
-              <dt>Thể loại</dt>
-              <dd>{{ formatCategory(book) }}</dd>
-            </div>
-            <div class="meta-row">
               <dt>ISBN</dt>
               <dd>{{ book.isbn || '—' }}</dd>
+            </div>
+            <div class="meta-row">
+              <dt>Thể loại</dt>
+              <dd>{{ book.category_name || '—' }}</dd>
             </div>
             <div class="meta-row">
               <dt>Nhà xuất bản</dt>
@@ -79,20 +69,19 @@
               <dd>{{ book.shelf || '—' }}</dd>
             </div>
             <div class="meta-row">
-              <dt>Tồn kho</dt>
+              <dt>Mô tả</dt>
+              <dd class="detail-description">{{ book.description || '—' }}</dd>
+            </div>
+            <div class="meta-row">
+              <dt>Tình trạng</dt>
               <dd>
-                <strong>{{ book.available_count }} / {{ book.quantity }}</strong>
-                <span class="stock-sub">
-                  (Đang mượn: {{ book.borrowed_count }})
+                <span v-if="Number(book.available_count) > 0" class="tg ok">
+                  Còn {{ book.available_count }} / {{ book.quantity }}
                 </span>
+                <span v-else class="tg huy">{{ formatOutOfStock(book) }}</span>
               </dd>
             </div>
           </dl>
-
-          <h4 class="sub">Mô tả chi tiết</h4>
-          <p class="detail-description">
-            {{ book.description || 'Chưa có mô tả cho cuốn sách này.' }}
-          </p>
         </div>
       </div>
 
@@ -146,11 +135,10 @@ function parsePositiveId(raw) {
   return Number.isSafeInteger(num) && num > 0 ? num : null;
 }
 
-function formatCategory(item) {
-  if (item.category_code && item.category_name) {
-    return `${item.category_code} — ${item.category_name}`;
-  }
-  return item.category_name || '—';
+function formatOutOfStock(item) {
+  return item.expected_return_date
+    ? `Hết — dự kiến có lại ${item.expected_return_date}`
+    : 'Hết';
 }
 
 async function loadBook(rawId) {
@@ -269,19 +257,6 @@ watch(
   color: var(--ink);
 }
 
-.detail-status-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.detail-return-note {
-  font-size: 13px;
-  color: var(--danger);
-}
-
 .detail-meta {
   margin: 0 0 18px;
   border: 1px solid var(--sky-l);
@@ -315,20 +290,8 @@ watch(
   color: var(--ink);
 }
 
-.stock-sub {
-  margin-left: 6px;
-  color: var(--muted);
-}
-
 .detail-description {
-  margin: 0;
-  padding: 12px 14px;
-  background: var(--sky-xl);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 13px;
   line-height: 1.6;
-  color: var(--ink);
   white-space: pre-line;
 }
 

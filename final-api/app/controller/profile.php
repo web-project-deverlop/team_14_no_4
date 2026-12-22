@@ -62,7 +62,7 @@ class ProfileController
                 $errors['avatar'] = 'Avatar phải là ảnh jpg, jpeg, png hoặc gif.';
             } elseif ($submittedAvatar === '' || $submittedAvatar === $oldAvatar) {
                 $finalAvatar = $oldAvatar;
-            } elseif (!upload_file_exists('avatar', $submittedAvatar)) {
+            } elseif (!upload_is_pending('avatar', $submittedAvatar)) {
                 $errors['avatar'] = 'Avatar phải là ảnh jpg, jpeg, png hoặc gif.';
             } else {
                 $finalAvatar = $submittedAvatar;
@@ -77,12 +77,13 @@ class ProfileController
                 throw new ApiException(404, 'Không tìm thấy người dùng.');
             }
         } catch (Throwable $exception) {
-            if ($isNewUploadedAvatar && upload_file_exists('avatar', $submittedAvatar)) {
-                upload_delete_file('avatar', $submittedAvatar);
+            if ($isNewUploadedAvatar) {
+                upload_discard_pending('avatar', $submittedAvatar);
             }
             throw $exception;
         }
 
+        upload_consume_pending('avatar', $finalAvatar);
         if ($finalAvatar !== '' && $oldAvatar !== '' && $finalAvatar !== $oldAvatar) {
             upload_delete_file('avatar', $oldAvatar);
         }

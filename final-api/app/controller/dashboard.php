@@ -16,5 +16,6 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
     $con = db();
     $model = new TransactionModel($con);
     $data = $model->getAdminDashboard($today);
+    $data['today'] = $today;
     json_response(true, 'Lấy tổng quan quản trị thành công.', $data);
 }

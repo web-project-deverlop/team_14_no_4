@@ -2,10 +2,10 @@
   <div class="forgot-password-page">
     <AppHeader />
 
-    <main class="page-stage narrow">
+    <main class="page-stage">
       <section class="blk">
         <template v-if="!submitted">
-          <h3>QUÊN MẬT KHẨU</h3>
+          <h3>QUÊN MẬT KHẨU (USER)</h3>
 
           <div v-if="generalError" class="alert alert-error" role="alert">
             {{ generalError }}
@@ -24,7 +24,6 @@
                   type="email"
                   name="email"
                   autocomplete="email"
-                  placeholder="Nhập địa chỉ email"
                   :class="{ 'has-error': Boolean(fieldErrors.email) }"
                   :disabled="submitting"
                 />
@@ -35,25 +34,16 @@
               <button type="submit" class="btn pri" :disabled="submitting">
                 {{ submitting ? 'Đang gửi...' : 'Gửi yêu cầu' }}
               </button>
-              <router-link to="/login" class="btn">
-                Quay lại đăng nhập
-              </router-link>
             </div>
+            <p class="center"><router-link to="/login">Đăng nhập</router-link></p>
           </form>
         </template>
 
         <template v-else>
           <h3>QUÊN MẬT KHẨU — ĐÃ GHI NHẬN</h3>
 
-          <div class="alert alert-success" role="status">
-            {{ successMessage }}
-          </div>
-
-          <div class="btns">
-            <router-link to="/login" class="btn pri">
-              Quay lại đăng nhập
-            </router-link>
-          </div>
+          <p class="msg" role="status">{{ successMessage }}</p>
+          <p class="center"><router-link to="/login">Đăng nhập</router-link></p>
         </template>
       </section>
     </main>
@@ -102,7 +92,8 @@ async function handleSubmit() {
     });
 
     successMessage.value =
-      res?.message || 'Yêu cầu đặt lại mật khẩu đã được ghi nhận.';
+      res?.message ||
+      'Đã ghi nhận yêu cầu. Nếu email đã đăng ký, mật khẩu mới sẽ được gửi tới email sau khi quản trị viên xác nhận.';
     submitted.value = true;
   } catch (err) {
     const code = err?.code ?? err?.status;

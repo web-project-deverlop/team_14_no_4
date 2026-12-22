@@ -6,34 +6,19 @@
       <h3>TRANG CHỦ (USER)</h3>
 
       <div class="menu">
-        <div class="menu-group">
+        <div>
           <h4>Sách</h4>
-          <div class="menu-links">
-            <router-link to="/books">
-              <span>Tra cứu sách</span>
-              <span class="milestone-badge t2">T5</span>
-            </router-link>
-          </div>
+          <router-link to="/books">Tra cứu sách</router-link>
         </div>
 
-        <div class="menu-group">
+        <div>
           <h4>Mượn sách</h4>
-          <div class="menu-links">
-            <router-link to="/user/my-books">
-              <span>Sách của tôi</span>
-              <span class="milestone-badge t2">T5</span>
-            </router-link>
-          </div>
+          <router-link to="/user/my-books">Sách của tôi</router-link>
         </div>
 
-        <div class="menu-group">
+        <div>
           <h4>Tài khoản</h4>
-          <div class="menu-links">
-            <router-link to="/user/profile">
-              <span>Hồ sơ</span>
-              <span class="milestone-badge t2">T5</span>
-            </router-link>
-          </div>
+          <router-link to="/user/profile">Hồ sơ</router-link>
         </div>
       </div>
     </section>

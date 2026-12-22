@@ -24,6 +24,28 @@ function applySessionData(store, data) {
   store.initialized = true;
 }
 
+function postLogout(store) {
+  return apiRequest('auth.php', {
+    method: 'POST',
+    query: { action: 'logout' },
+    csrfToken: store.csrfToken,
+  });
+}
+
+// Ask the server directly: fetchMe() also clears the session on network errors,
+// so it cannot prove that the session has ended. Throws when there is no answer.
+async function isSessionEnded(store) {
+  const res = await apiRequest('auth.php', {
+    method: 'GET',
+    query: { action: 'me' },
+  });
+  if (res.data?.authenticated === false) {
+    return true;
+  }
+  applySessionData(store, res.data);
+  return false;
+}
+
 export const authStore = reactive({
   initialized: false,
   authenticated: false,
@@ -88,18 +110,22 @@ export const authStore = reactive({
     }
   },
 
+  // Clears the local session only when the server session is known to be over;
+  // otherwise throws and keeps the user signed in.
   async logout() {
     this.loading = true;
     try {
-      await apiRequest('auth.php', {
-        method: 'POST',
-        query: { action: 'logout' },
-        csrfToken: this.csrfToken,
-      });
-    } catch {
-      // Ignore network/session-expired errors during logout
-    } finally {
+      try {
+        await postLogout(this);
+      } catch (err) {
+        if (err?.status !== 401 && !(await isSessionEnded(this))) {
+          if (err?.status !== 403) throw err;
+          // Stale CSRF token: isSessionEnded() has refreshed it, retry once.
+          await postLogout(this);
+        }
+      }
       this.clearSession();
+    } finally {
       this.loading = false;
     }
   },

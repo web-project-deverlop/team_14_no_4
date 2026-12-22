@@ -194,7 +194,7 @@ class UserController
                 $avatar = $hasValidAvatar ? $trimmedAvatar : '';
             }
         } else {
-            if ($trimmedAvatar === '' || !upload_file_exists('avatar', $trimmedAvatar)) {
+            if ($trimmedAvatar === '' || !upload_is_pending('avatar', $trimmedAvatar)) {
                 $errors['avatar'] = 'Hãy chọn avatar.';
             } else {
                 $avatar = $trimmedAvatar;
@@ -265,6 +265,7 @@ class UserController
             throw $exception;
         }
 
+        upload_consume_pending('avatar', $validated['avatar']);
         json_response(true, 'Bạn đã đăng ký thành công người dùng.', $created, 201);
     }
 
@@ -393,7 +394,7 @@ class UserController
             } else {
                 if ($trimmedAvatar === '' || $trimmedAvatar === $existingAvatar) {
                     $avatar = $existingAvatar;
-                } elseif (!upload_file_exists('avatar', $trimmedAvatar)) {
+                } elseif (!upload_is_pending('avatar', $trimmedAvatar)) {
                     $errors['avatar'] = 'Avatar phải là ảnh jpg, jpeg, png hoặc gif.';
                 } else {
                     $avatar = $trimmedAvatar;
@@ -482,6 +483,7 @@ class UserController
         }
 
         $newAvatar = $validated['avatar'];
+        upload_consume_pending('avatar', $newAvatar);
         if ($newAvatar !== '' && $oldAvatar !== '' && $newAvatar !== $oldAvatar) {
             upload_delete_file('avatar', $oldAvatar);
         }
@@ -632,9 +634,7 @@ class UserController
 
     private function cleanupOrphanAvatar(string $avatar): void
     {
-        if ($avatar !== '' && upload_file_exists('avatar', $avatar)) {
-            upload_delete_file('avatar', $avatar);
-        }
+        upload_discard_pending('avatar', $avatar);
     }
 
     private function isIntegrityConstraintViolation(PDOException $exception): bool

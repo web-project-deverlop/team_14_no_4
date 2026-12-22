@@ -3,11 +3,10 @@
 
   <main class="page-stage">
     <section class="blk">
-      <div class="page-head">
-        <h3>HỒ SƠ TÀI KHOẢN</h3>
-        <div class="page-head-actions">
-          <router-link to="/user" class="btn">Trang chủ</router-link>
-        </div>
+      <h3>1) THÔNG TIN TÀI KHOẢN</h3>
+
+      <div class="user">
+        <router-link to="/user/my-books">Sách của tôi</router-link>
       </div>
 
       <div v-if="loadingInitial" class="loading-box">
@@ -15,9 +14,6 @@
       </div>
 
       <template v-else>
-        <!-- Section 1: Account info -->
-        <h4 class="sub">1) THÔNG TIN TÀI KHOẢN</h4>
-
         <div v-if="profileGeneralError" class="alert alert-error" role="alert">
           {{ profileGeneralError }}
         </div>
@@ -128,82 +124,81 @@
             </button>
           </div>
         </form>
-
-        <hr class="section-divider" />
-
-        <!-- Section 2: Change password -->
-        <h4 class="sub">2) ĐỔI MẬT KHẨU</h4>
-
-        <div v-if="passwordGeneralError" class="alert alert-error" role="alert">
-          {{ passwordGeneralError }}
-        </div>
-        <div v-if="passwordSuccess" class="alert alert-success" role="status">
-          {{ passwordSuccess }}
-        </div>
-
-        <form novalidate @submit.prevent="handleChangePassword">
-          <div class="fr">
-            <label for="current-password">Mật khẩu hiện tại</label>
-            <div class="ctl">
-              <div v-if="passwordErrors.current_password" class="field-error" role="alert">
-                {{ passwordErrors.current_password }}
-              </div>
-              <input
-                id="current-password"
-                v-model="passwordForm.current_password"
-                type="password"
-                name="current_password"
-                autocomplete="current-password"
-                :class="{ 'has-error': Boolean(passwordErrors.current_password) }"
-                :disabled="changingPassword"
-              />
-            </div>
-          </div>
-
-          <div class="fr">
-            <label for="new-password">Mật khẩu mới</label>
-            <div class="ctl">
-              <div v-if="passwordErrors.new_password" class="field-error" role="alert">
-                {{ passwordErrors.new_password }}
-              </div>
-              <input
-                id="new-password"
-                v-model="passwordForm.new_password"
-                type="password"
-                name="new_password"
-                autocomplete="new-password"
-                :class="{ 'has-error': Boolean(passwordErrors.new_password) }"
-                :disabled="changingPassword"
-              />
-              <span class="hint">Từ 8 đến 32 ký tự, gồm cả chữ và số</span>
-            </div>
-          </div>
-
-          <div class="fr">
-            <label for="confirm-password">Nhập lại mật khẩu mới</label>
-            <div class="ctl">
-              <div v-if="passwordErrors.confirm_password" class="field-error" role="alert">
-                {{ passwordErrors.confirm_password }}
-              </div>
-              <input
-                id="confirm-password"
-                v-model="passwordForm.confirm_password"
-                type="password"
-                name="confirm_password"
-                autocomplete="new-password"
-                :class="{ 'has-error': Boolean(passwordErrors.confirm_password) }"
-                :disabled="changingPassword"
-              />
-            </div>
-          </div>
-
-          <div class="btns">
-            <button type="submit" class="btn pri" :disabled="changingPassword">
-              {{ changingPassword ? 'Đang đổi mật khẩu...' : 'Đổi mật khẩu' }}
-            </button>
-          </div>
-        </form>
       </template>
+    </section>
+
+    <section v-if="!loadingInitial" class="blk">
+      <h3>2) ĐỔI MẬT KHẨU</h3>
+
+      <div v-if="passwordGeneralError" class="alert alert-error" role="alert">
+        {{ passwordGeneralError }}
+      </div>
+      <div v-if="passwordSuccess" class="alert alert-success" role="status">
+        {{ passwordSuccess }}
+      </div>
+
+      <form novalidate @submit.prevent="handleChangePassword">
+        <div class="fr">
+          <label for="current-password">Mật khẩu hiện tại</label>
+          <div class="ctl">
+            <div v-if="passwordErrors.current_password" class="field-error" role="alert">
+              {{ passwordErrors.current_password }}
+            </div>
+            <input
+              id="current-password"
+              v-model="passwordForm.current_password"
+              type="password"
+              name="current_password"
+              autocomplete="current-password"
+              :class="{ 'has-error': Boolean(passwordErrors.current_password) }"
+              :disabled="changingPassword"
+            />
+          </div>
+        </div>
+
+        <div class="fr">
+          <label for="new-password">Mật khẩu mới</label>
+          <div class="ctl">
+            <div v-if="passwordErrors.new_password" class="field-error" role="alert">
+              {{ passwordErrors.new_password }}
+            </div>
+            <input
+              id="new-password"
+              v-model="passwordForm.new_password"
+              type="password"
+              name="new_password"
+              autocomplete="new-password"
+              :class="{ 'has-error': Boolean(passwordErrors.new_password) }"
+              :disabled="changingPassword"
+            />
+            <span class="hint">Từ 8 đến 32 ký tự, gồm cả chữ và số</span>
+          </div>
+        </div>
+
+        <div class="fr">
+          <label for="confirm-password">Nhập lại mật khẩu mới</label>
+          <div class="ctl">
+            <div v-if="passwordErrors.confirm_password" class="field-error" role="alert">
+              {{ passwordErrors.confirm_password }}
+            </div>
+            <input
+              id="confirm-password"
+              v-model="passwordForm.confirm_password"
+              type="password"
+              name="confirm_password"
+              autocomplete="new-password"
+              :class="{ 'has-error': Boolean(passwordErrors.confirm_password) }"
+              :disabled="changingPassword"
+            />
+          </div>
+        </div>
+
+        <div class="btns">
+          <button type="submit" class="btn pri" :disabled="changingPassword">
+            {{ changingPassword ? 'Đang đổi mật khẩu...' : 'Đổi mật khẩu' }}
+          </button>
+        </div>
+      </form>
     </section>
   </main>
 </template>
@@ -539,30 +534,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-bottom: 10px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-}
-
-.page-head h3 {
-  margin: 0;
-  font-size: 15px;
-  color: var(--sky-d);
-  letter-spacing: 0.02em;
-}
-
-.page-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .loading-box {
   text-align: center;
   color: var(--muted);
@@ -601,11 +572,5 @@ onBeforeUnmount(() => {
   font-size: 12px;
   color: var(--muted);
   word-break: break-all;
-}
-
-.section-divider {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: 24px 0 18px;
 }
 </style>

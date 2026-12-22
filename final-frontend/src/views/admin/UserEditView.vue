@@ -41,8 +41,8 @@
               <div v-if="fieldErrors.type" class="field-error" role="alert">
                 {{ fieldErrors.type }}
               </div>
-              <div class="ctl-row radio-group" :class="{ 'has-error-group': Boolean(fieldErrors.type) }">
-                <label class="radio-option">
+              <div class="ctl-row">
+                <label class="opt">
                   <input
                     v-model="form.type"
                     type="radio"
@@ -50,9 +50,9 @@
                     value="1"
                     :disabled="submitting"
                   />
-                  <span>Giáo viên</span>
+                  Giáo viên
                 </label>
-                <label class="radio-option">
+                <label class="opt">
                   <input
                     v-model="form.type"
                     type="radio"
@@ -60,7 +60,7 @@
                     value="2"
                     :disabled="submitting"
                   />
-                  <span>Sinh viên</span>
+                  Sinh viên
                 </label>
               </div>
             </div>
@@ -133,7 +133,7 @@
                 id="user-edit-description"
                 v-model="form.description"
                 name="description"
-                rows="4"
+                rows="5"
                 :class="{ 'has-error': Boolean(fieldErrors.description) }"
                 :disabled="submitting"
               ></textarea>
@@ -154,6 +154,14 @@
                   class="avatar-preview-img"
                 />
                 <span class="avatar-filename">Ảnh mới: {{ selectedFile?.name }}</span>
+                <button
+                  type="button"
+                  class="btn"
+                  :disabled="submitting"
+                  @click="clearSelectedAvatar"
+                >
+                  {{ existingAvatar ? 'Giữ ảnh cũ' : 'Bỏ chọn' }}
+                </button>
               </div>
               <div v-else-if="existingAvatarSrc && !existingAvatarBroken" class="avatar-preview-wrap">
                 <img
@@ -181,10 +189,10 @@
             <button type="submit" class="btn pri" :disabled="submitting">
               {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
             </button>
-            <router-link to="/admin/users" class="btn">
-              Quay lại danh sách
-            </router-link>
           </div>
+          <p class="center">
+            <router-link to="/admin/users">Quay lại danh sách</router-link>
+          </p>
         </form>
       </template>
 
@@ -207,14 +215,30 @@
         </div>
 
         <div class="fr">
-          <label for="confirm-edit-type">Phân loại</label>
+          <label>Phân loại</label>
           <div class="ctl">
-            <input
-              id="confirm-edit-type"
-              type="text"
-              :value="formatUserType(confirmedData.type)"
-              readonly
-            />
+            <div class="ctl-row">
+              <label class="opt">
+                <input
+                  type="radio"
+                  name="confirm-edit-type"
+                  value="1"
+                  :checked="Number(confirmedData.type) === 1"
+                  disabled
+                />
+                Giáo viên
+              </label>
+              <label class="opt">
+                <input
+                  type="radio"
+                  name="confirm-edit-type"
+                  value="2"
+                  :checked="Number(confirmedData.type) === 2"
+                  disabled
+                />
+                Sinh viên
+              </label>
+            </div>
           </div>
         </div>
 
@@ -247,10 +271,11 @@
           <div class="ctl">
             <input
               id="confirm-edit-password"
-              type="text"
-              :value="confirmedData.password ? '********' : '(Không đổi)'"
+              type="password"
+              :value="confirmedData.password ? '********' : ''"
               readonly
             />
+            <span v-if="!confirmedData.password" class="hint">Không đổi mật khẩu</span>
           </div>
         </div>
 
@@ -259,7 +284,7 @@
           <div class="ctl">
             <textarea
               id="confirm-edit-description"
-              rows="4"
+              rows="5"
               :value="confirmedData.description"
               readonly
             ></textarea>
@@ -293,7 +318,7 @@
         <div class="btns">
           <button
             type="button"
-            class="btn"
+            class="btn pri"
             :disabled="submitting"
             @click="goBackToInput"
           >
@@ -312,91 +337,10 @@
 
       <!-- Step 3: Complete -->
       <template v-else>
-        <div class="alert alert-success" role="status">
-          {{ successMessage }}
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-name">Họ và tên</label>
-          <div class="ctl">
-            <input
-              id="done-edit-name"
-              type="text"
-              :value="updatedUser.name"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-type">Phân loại</label>
-          <div class="ctl">
-            <input
-              id="done-edit-type"
-              type="text"
-              :value="formatUserType(updatedUser.type)"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-code">Mã người dùng</label>
-          <div class="ctl">
-            <input
-              id="done-edit-code"
-              type="text"
-              :value="updatedUser.user_code"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-email">Email</label>
-          <div class="ctl">
-            <input
-              id="done-edit-email"
-              type="text"
-              :value="updatedUser.email"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-edit-description">Mô tả chi tiết</label>
-          <div class="ctl">
-            <textarea
-              id="done-edit-description"
-              rows="4"
-              :value="updatedUser.description"
-              readonly
-            ></textarea>
-          </div>
-        </div>
-
-        <div v-if="updatedAvatarSrc" class="fr">
-          <label>Avatar</label>
-          <div class="ctl">
-            <div class="avatar-preview-wrap">
-              <img
-                :src="updatedAvatarSrc"
-                alt="Avatar người dùng"
-                class="avatar-preview-img"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="btns">
-          <router-link to="/admin" class="btn pri">
-            Trở về trang chủ
-          </router-link>
-          <router-link to="/admin/users" class="btn">
-            Xem danh sách người dùng
-          </router-link>
-        </div>
+        <p class="msg" role="status">{{ successMessage }}</p>
+        <p class="center">
+          <router-link to="/admin">Trở về trang chủ</router-link>
+        </p>
       </template>
     </section>
   </main>
@@ -425,7 +369,6 @@ const selectedFile = ref(null);
 const avatarPreviewUrl = ref('');
 const existingAvatar = ref('');
 const existingAvatarBroken = ref(false);
-const updatedAvatarSrc = ref('');
 
 const form = reactive({
   name: '',
@@ -443,15 +386,6 @@ const confirmedData = reactive({
   email: '',
   password: '',
   description: '',
-});
-
-const updatedUser = reactive({
-  name: '',
-  type: '',
-  user_code: '',
-  email: '',
-  description: '',
-  avatar: '',
 });
 
 const fieldErrors = reactive({
@@ -498,10 +432,6 @@ function revokePreviewUrl() {
   }
 }
 
-function formatUserType(type) {
-  return Number(type) === 1 ? 'Giáo viên' : 'Sinh viên';
-}
-
 function parsePositiveId(raw) {
   const str = String(raw ?? '').trim();
   if (!/^[1-9]\d*$/.test(str)) {
@@ -518,6 +448,15 @@ function handleFileChange(event) {
   fieldErrors.avatar = '';
   if (file) {
     avatarPreviewUrl.value = URL.createObjectURL(file);
+  }
+}
+
+function clearSelectedAvatar() {
+  revokePreviewUrl();
+  selectedFile.value = null;
+  fieldErrors.avatar = '';
+  if (fileInputRef.value) {
+    fileInputRef.value.value = '';
   }
 }
 
@@ -765,19 +704,6 @@ async function handleUpdate() {
       csrfToken: authStore.csrfToken,
     });
 
-    const saved = res?.data ?? {};
-    updatedUser.name = saved.name ?? confirmedData.name;
-    updatedUser.type =
-      saved.type !== undefined && saved.type !== null
-        ? String(saved.type)
-        : confirmedData.type;
-    updatedUser.user_code = saved.user_code ?? confirmedData.user_code;
-    updatedUser.email = saved.email ?? confirmedData.email;
-    updatedUser.description = saved.description ?? confirmedData.description;
-    updatedUser.avatar = saved.avatar ?? (uploadedFilename || existingAvatar.value);
-
-    updatedAvatarSrc.value =
-      avatarPreviewUrl.value || resolveAvatarUrl(updatedUser.avatar);
     successMessage.value =
       res?.message || 'Bạn đã cập nhật thành công người dùng.';
     currentStep.value = 3;
@@ -818,26 +744,6 @@ onBeforeUnmount(() => {
   text-align: center;
   color: var(--muted);
   padding: 24px 12px;
-}
-
-.radio-group {
-  min-height: 32px;
-  gap: 18px;
-}
-
-.radio-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.radio-option input[type="radio"] {
-  margin: 0;
-  cursor: pointer;
 }
 
 .avatar-preview-wrap {

@@ -290,10 +290,12 @@ class TransactionModel
     }
 
     /**
+     * Loc ban doc theo ma / ten (No13); So cai (No12) loc them theo email qua $matchReaderEmail.
+     *
      * @param array{book: string, reader: string, from_date: ?string, to_date: ?string} $filters
      * @return array{0: list<string>, 1: array<string, string>}
      */
-    private function collectHistoryConditions(array $filters): array
+    private function collectHistoryConditions(array $filters, bool $matchReaderEmail = false): array
     {
         $conditions = [];
         $params = [];
@@ -323,9 +325,14 @@ class TransactionModel
 
         if ($filters['reader'] !== '') {
             $readerPattern = '%' . $this->escapeLike($filters['reader']) . '%';
-            $conditions[] = "(u.name LIKE :reader_name ESCAPE '!' OR COALESCE(u.user_code, '') LIKE :reader_code ESCAPE '!')";
+            $readerCondition = "u.name LIKE :reader_name ESCAPE '!' OR COALESCE(u.user_code, '') LIKE :reader_code ESCAPE '!'";
             $params[':reader_name'] = $readerPattern;
             $params[':reader_code'] = $readerPattern;
+            if ($matchReaderEmail) {
+                $readerCondition .= " OR u.email LIKE :reader_email ESCAPE '!'";
+                $params[':reader_email'] = $readerPattern;
+            }
+            $conditions[] = '(' . $readerCondition . ')';
         }
 
         return [$conditions, $params];
@@ -507,11 +514,11 @@ class TransactionModel
             $canBorrow = ($status === 1 && $overdueLoans === 0 && $openLoans < $maxBooks);
             $blockReason = '';
             if ($status !== 1) {
-                $blockReason = 'Tài khoản bạn đọc chưa hoạt động hoặc đang bị khóa.';
+                $blockReason = 'Tài khoản bạn đọc không hoạt động.';
             } elseif ($overdueLoans > 0) {
-                $blockReason = 'Bạn đọc đang có ' . $overdueLoans . ' sách quá hạn chưa trả.';
+                $blockReason = 'Bạn đọc đang có ' . $overdueLoans . ' sách quá hạn, cần trả trước khi mượn thêm.';
             } elseif ($openLoans >= $maxBooks) {
-                $blockReason = 'Bạn đọc đã mượn đạt hạn mức tối đa (' . $openLoans . '/' . $maxBooks . ' quyển).';
+                $blockReason = 'Bạn đọc đã mượn đủ ' . $maxBooks . ' cuốn.';
             }
 
             $items[] = [
@@ -625,7 +632,7 @@ class TransactionModel
         $overdueLoans = 0;
 
         if ($userRow === false) {
-            $errors['user_id'] = 'Không tìm thấy bạn đọc.';
+            $errors['user_id'] = 'Tài khoản bạn đọc không hoạt động.';
         } else {
             $userStatus = (int) $userRow['status'];
             $userType = (int) $userRow['type'];
@@ -647,11 +654,11 @@ class TransactionModel
             $overdueLoans = (int) $loanCounts['overdue_loans'];
 
             if ($userStatus !== 1) {
-                $errors['user_id'] = 'Tài khoản bạn đọc chưa hoạt động hoặc đang bị khóa.';
+                $errors['user_id'] = 'Tài khoản bạn đọc không hoạt động.';
             } elseif ($overdueLoans > 0) {
-                $errors['user_id'] = 'Bạn đọc đang có ' . $overdueLoans . ' sách quá hạn chưa trả.';
+                $errors['user_id'] = 'Bạn đọc đang có ' . $overdueLoans . ' sách quá hạn, cần trả trước khi mượn thêm.';
             } elseif ($openLoans >= (int) $rule['max_books']) {
-                $errors['user_id'] = 'Bạn đọc đã mượn đạt hạn mức tối đa (' . $openLoans . '/' . (int) $rule['max_books'] . ' quyển).';
+                $errors['user_id'] = 'Bạn đọc đã mượn đủ ' . (int) $rule['max_books'] . ' cuốn.';
             }
         }
 
@@ -680,8 +687,10 @@ class TransactionModel
             $borrowedCount = (int) $bookLoansStmt->fetchColumn();
             $availableCount = (int) $bookRow['quantity'] - $borrowedCount;
 
-            if ($availableCount <= 0) {
-                $errors['book_id'] = 'Sách hiện đã hết bản có sẵn để mượn.';
+            if ($userRow !== false && $this->countOpenLoansOfBook($userId, $bookId) > 0) {
+                $errors['book_id'] = 'Bạn đọc đang mượn sách này.';
+            } elseif ($availableCount <= 0) {
+                $errors['book_id'] = 'Sách đã được mượn hết.';
             }
         }
 
@@ -741,11 +750,7 @@ class TransactionModel
     ): array {
         $inputErrors = [];
         $desc = $this->validateLoanDescription($description, $inputErrors);
-        $parsedDueDate = null;
-
-        if ($returnPlanDate !== null && trim($returnPlanDate) !== '') {
-            $parsedDueDate = $this->resolveAndValidateReturnPlanDate($returnPlanDate, $today, null, $inputErrors);
-        }
+        $this->resolveAndValidateReturnPlanDate($returnPlanDate, $today, null, $inputErrors);
 
         if ($inputErrors !== []) {
             throw new ApiException(422, 'Dữ liệu lập phiếu mượn không hợp lệ.', $inputErrors);
@@ -765,7 +770,7 @@ class TransactionModel
 
             if ($userRow === false) {
                 throw new ApiException(422, 'Dữ liệu lập phiếu mượn không hợp lệ.', [
-                    'user_id' => 'Không tìm thấy bạn đọc.',
+                    'user_id' => 'Tài khoản bạn đọc không hoạt động.',
                 ]);
             }
 
@@ -776,12 +781,18 @@ class TransactionModel
             }
 
             if ((int) $userRow['status'] !== 1) {
-                throw new ApiException(409, 'Tài khoản bạn đọc chưa hoạt động hoặc đang bị khóa.', [
-                    'user_id' => 'Tài khoản bạn đọc chưa hoạt động hoặc đang bị khóa.',
+                throw new ApiException(409, 'Tài khoản bạn đọc không hoạt động.', [
+                    'user_id' => 'Tài khoản bạn đọc không hoạt động.',
                 ]);
             }
 
             $rule = loan_rule_get_by_user_type($this->db, (int) $userRow['type']);
+
+            // Kiem tra lai han tra voi so ngay muon toi da doc trong transaction.
+            $dueDate = $this->resolveAndValidateReturnPlanDate($returnPlanDate, $today, $rule, $inputErrors);
+            if ($dueDate === null) {
+                throw new ApiException(422, 'Dữ liệu lập phiếu mượn không hợp lệ.', $inputErrors);
+            }
 
             $userLoansStmt = $this->db->prepare(
                 'SELECT'
@@ -799,14 +810,20 @@ class TransactionModel
             $overdueLoans = (int) $loanCounts['overdue_loans'];
 
             if ($overdueLoans > 0) {
-                throw new ApiException(409, 'Bạn đọc đang có sách quá hạn chưa trả.', [
-                    'user_id' => 'Bạn đọc đang có ' . $overdueLoans . ' sách quá hạn chưa trả.',
+                throw new ApiException(409, 'Bạn đọc đang có ' . $overdueLoans . ' sách quá hạn, cần trả trước khi mượn thêm.', [
+                    'user_id' => 'Bạn đọc đang có ' . $overdueLoans . ' sách quá hạn, cần trả trước khi mượn thêm.',
                 ]);
             }
 
             if ($openLoans >= (int) $rule['max_books']) {
-                throw new ApiException(409, 'Bạn đọc đã đạt hạn mức mượn tối đa.', [
-                    'user_id' => 'Bạn đọc đã mượn đạt hạn mức tối đa (' . $openLoans . '/' . (int) $rule['max_books'] . ' quyển).',
+                throw new ApiException(409, 'Bạn đọc đã mượn đủ ' . (int) $rule['max_books'] . ' cuốn.', [
+                    'user_id' => 'Bạn đọc đã mượn đủ ' . (int) $rule['max_books'] . ' cuốn.',
+                ]);
+            }
+
+            if ($this->countOpenLoansOfBook($userId, $bookId) > 0) {
+                throw new ApiException(409, 'Bạn đọc đang mượn sách này.', [
+                    'book_id' => 'Bạn đọc đang mượn sách này.',
                 ]);
             }
 
@@ -818,12 +835,10 @@ class TransactionModel
             $borrowedCount = (int) $bookLoansStmt->fetchColumn();
 
             if (((int) $bookRow['quantity'] - $borrowedCount) <= 0) {
-                throw new ApiException(409, 'Sách hiện đã hết bản có sẵn để mượn.', [
-                    'book_id' => 'Sách hiện đã hết bản có sẵn để mượn.',
+                throw new ApiException(409, 'Sách đã được mượn hết.', [
+                    'book_id' => 'Sách đã được mượn hết.',
                 ]);
             }
-
-            $dueDate = $parsedDueDate ?? loan_rule_default_due_date($today, (int) $rule['loan_days']);
 
             $insertStmt = $this->db->prepare(
                 'INSERT INTO book_transactions'
@@ -858,14 +873,12 @@ class TransactionModel
     /**
      * Tra cuu so muon tra (No12) kem bo loc trang thai, nhom qua han, sach, ban doc va khoang ngay muon.
      *
-     * @param array{status?: string, overdue_group?: string, book?: string, reader?: string, from_date?: ?string, to_date?: ?string} $filters
+     * @param array{statuses?: list<string>, overdue_group?: string, book?: string, reader?: string, from_date?: ?string, to_date?: ?string} $filters
      * @param array{page: int, per_page: int, offset: int} $pagination
      */
     public function searchLedger(array $filters, array $pagination, string $today): array
     {
-        $status = isset($filters['status']) && is_string($filters['status']) && trim($filters['status']) !== ''
-            ? trim($filters['status'])
-            : 'active';
+        $statuses = $filters['statuses'] ?? ['borrowing', 'overdue'];
         $overdueGroup = isset($filters['overdue_group']) && is_string($filters['overdue_group'])
             ? trim($filters['overdue_group'])
             : '';
@@ -878,59 +891,15 @@ class TransactionModel
             ? trim($filters['to_date'])
             : null;
 
-        $conditions = [];
-        $params = [];
-
-        switch ($status) {
-            case 'active':
-                $conditions[] = 'bt.return_actual_date IS NULL';
-                break;
-            case 'borrowing':
-                $conditions[] = 'bt.return_actual_date IS NULL';
-                $conditions[] = 'bt.return_plan_date >= :today_status';
-                $params[':today_status'] = $today;
-                break;
-            case 'overdue':
-                $conditions[] = 'bt.return_actual_date IS NULL';
-                $conditions[] = 'bt.return_plan_date < :today_status';
-                $params[':today_status'] = $today;
-                break;
-            case 'returned':
-                $conditions[] = 'bt.return_actual_date IS NOT NULL';
-                $conditions[] = 'bt.return_actual_date <= bt.return_plan_date';
-                break;
-            case 'returned_late':
-                $conditions[] = 'bt.return_actual_date IS NOT NULL';
-                $conditions[] = 'bt.return_actual_date > bt.return_plan_date';
-                break;
-            case 'all':
-            default:
-                break;
-        }
-
-        if ($overdueGroup !== '') {
-            $conditions[] = 'bt.return_actual_date IS NULL';
-            if ($overdueGroup === '1-3') {
-                $conditions[] = 'DATEDIFF(:today_og, bt.return_plan_date) BETWEEN 1 AND 3';
-                $params[':today_og'] = $today;
-            } elseif ($overdueGroup === '4-7') {
-                $conditions[] = 'DATEDIFF(:today_og, bt.return_plan_date) BETWEEN 4 AND 7';
-                $params[':today_og'] = $today;
-            } elseif ($overdueGroup === '8-14') {
-                $conditions[] = 'DATEDIFF(:today_og, bt.return_plan_date) BETWEEN 8 AND 14';
-                $params[':today_og'] = $today;
-            } elseif ($overdueGroup === '>14') {
-                $conditions[] = 'DATEDIFF(:today_og, bt.return_plan_date) > 14';
-                $params[':today_og'] = $today;
-            }
-        }
+        [$statusSql, $params] = $this->buildLedgerStatusClause($statuses, $overdueGroup, $today);
+        $conditions = $statusSql === '' ? [] : [$statusSql];
 
         [$historyConds, $historyParams] = $this->collectHistoryConditions([
             'book' => $bookFilter,
             'reader' => $readerFilter,
             'from_date' => $fromDate,
             'to_date' => $toDate,
-        ]);
+        ], true);
 
         $allConditions = array_merge($conditions, $historyConds);
         $allParams = array_merge($params, $historyParams);
@@ -1021,8 +990,8 @@ class TransactionModel
                 'total_pages' => $totalPages,
             ],
             'filters' => [
-                'status' => $status,
-                'overdue_group' => $overdueGroup,
+                'status' => implode(',', $statuses),
+                'overdue_group' => in_array('overdue', $statuses, true) ? $overdueGroup : '',
                 'book' => $bookFilter,
                 'reader' => $readerFilter,
                 'from_date' => $fromDate,
@@ -1036,6 +1005,48 @@ class TransactionModel
                 'total_overdue' => (int) $ogRow['total_overdue'],
             ],
         ];
+    }
+
+    /**
+     * Ghep cac tinh trang duoc chon bang OR; nhom ngay qua han chi thu hep nhanh Qua han (No12).
+     *
+     * @param list<string> $statuses borrowing | overdue | returned (gom ca tra muon) | returned_late
+     * @return array{0: string, 1: array<string, string>}
+     */
+    private function buildLedgerStatusClause(array $statuses, string $overdueGroup, string $today): array
+    {
+        $branches = [];
+        $params = [];
+
+        if (in_array('borrowing', $statuses, true)) {
+            $branches[] = '(bt.return_actual_date IS NULL AND bt.return_plan_date >= :today_borrowing)';
+            $params[':today_borrowing'] = $today;
+        }
+
+        if (in_array('overdue', $statuses, true)) {
+            $overdueSql = 'bt.return_actual_date IS NULL AND bt.return_plan_date < :today_overdue';
+            $params[':today_overdue'] = $today;
+
+            $groupRanges = [
+                '1-3' => 'BETWEEN 1 AND 3',
+                '4-7' => 'BETWEEN 4 AND 7',
+                '8-14' => 'BETWEEN 8 AND 14',
+                '>14' => '> 14',
+            ];
+            if (isset($groupRanges[$overdueGroup])) {
+                $overdueSql .= ' AND DATEDIFF(:today_group, bt.return_plan_date) ' . $groupRanges[$overdueGroup];
+                $params[':today_group'] = $today;
+            }
+            $branches[] = '(' . $overdueSql . ')';
+        }
+
+        if (in_array('returned', $statuses, true)) {
+            $branches[] = '(bt.return_actual_date IS NOT NULL)';
+        } elseif (in_array('returned_late', $statuses, true)) {
+            $branches[] = '(bt.return_actual_date IS NOT NULL AND bt.return_actual_date > bt.return_plan_date)';
+        }
+
+        return [$branches === [] ? '' : ('(' . implode(' OR ', $branches) . ')'), $params];
     }
 
     /**
@@ -1102,12 +1113,15 @@ class TransactionModel
             $check = loan_rule_can_renew($tx, $rule, $today);
 
             if (!$check['allowed'] || $check['new_return_plan_date'] === null) {
-                throw new ApiException(422, $check['reason']);
+                throw new ApiException(422, 'Phiếu không đủ điều kiện gia hạn.', [
+                    'id' => $check['reason'],
+                ]);
             }
 
             $updateSql = 'UPDATE book_transactions'
                 . ' SET return_plan_date = :new_date, renew_count = renew_count + 1'
-                . ' WHERE id = :id AND return_actual_date IS NULL AND renew_count < :max_renew';
+                . ' WHERE id = :id AND return_actual_date IS NULL'
+                . ' AND return_plan_date >= :today_due AND renew_count < :max_renew';
             if ($onlyUserId !== null) {
                 $updateSql .= ' AND user_id = :uid';
             }
@@ -1115,6 +1129,7 @@ class TransactionModel
             $updateStmt = $this->db->prepare($updateSql);
             $updateStmt->bindValue(':new_date', $check['new_return_plan_date'], PDO::PARAM_STR);
             $updateStmt->bindValue(':id', $txId, PDO::PARAM_INT);
+            $updateStmt->bindValue(':today_due', $today, PDO::PARAM_STR);
             $updateStmt->bindValue(':max_renew', (int) $rule['max_renew'], PDO::PARAM_INT);
             if ($onlyUserId !== null) {
                 $updateStmt->bindValue(':uid', $onlyUserId, PDO::PARAM_INT);
@@ -1122,7 +1137,7 @@ class TransactionModel
             $updateStmt->execute();
 
             if ($updateStmt->rowCount() !== 1) {
-                throw new ApiException(409, 'Không thể gia hạn phiếu mượn do trạng thái phiếu đã thay đổi.');
+                throw new ApiException(409, 'Phiếu không đủ điều kiện gia hạn.');
             }
 
             $this->db->commit();
@@ -1192,22 +1207,17 @@ class TransactionModel
 
         $activeItems = [];
         $overdueCount = 0;
-        $dueSoonCount = 0;
         $rulesCache = [(int) $userRow['type'] => $rule];
 
         foreach ($activeStmt->fetchAll() as $row) {
-            $rawOverdue = (int) $row['overdue_days'];
-            $daysUntilDue = (int) $row['days_until_due'];
-            if ($rawOverdue > 0) {
+            if ((int) $row['overdue_days'] > 0) {
                 $overdueCount++;
-            } elseif ($daysUntilDue >= 0 && $daysUntilDue <= 3) {
-                $dueSoonCount++;
             }
 
             $item = $this->enrichTransactionRowWithRenew($row, $today, $rulesCache);
             $item['book_author'] = (string) $row['book_author'];
             $item['book_cover'] = (string) $row['book_cover'];
-            $item['days_until_due'] = $daysUntilDue;
+            $item['days_until_due'] = (int) $row['days_until_due'];
             $activeItems[] = $item;
         }
 
@@ -1270,7 +1280,8 @@ class TransactionModel
                 'borrowing_count' => count($activeItems),
                 'max_books' => (int) $rule['max_books'],
                 'overdue_count' => $overdueCount,
-                'due_soon_count' => $dueSoonCount,
+                // activeItems da sap theo han tra tang dan.
+                'nearest_due_date' => $activeItems[0]['return_plan_date'] ?? null,
                 'total_returned' => $totalReturned,
             ],
             'rule' => $rule,
@@ -1444,6 +1455,7 @@ class TransactionModel
             : 0;
         $item['can_renew'] = $renewCheck['allowed'];
         $item['renew_block_reason'] = $renewCheck['reason'];
+        $item['new_return_plan_date'] = $renewCheck['new_return_plan_date'];
         $item['max_renew'] = (int) $rule['max_renew'];
 
         if (array_key_exists('lend_admin_id', $row)) {
@@ -1457,6 +1469,24 @@ class TransactionModel
     }
 
     /**
+     * Dem phieu chua tra cua ban doc doi voi chinh dau sach nay (No11).
+     */
+    private function countOpenLoansOfBook(int $userId, int $bookId): int
+    {
+        $stmt = $this->db->prepare(
+            'SELECT COUNT(*) FROM book_transactions'
+            . ' WHERE user_id = :user_id AND book_id = :book_id AND return_actual_date IS NULL'
+        );
+        $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':book_id', $bookId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Han tra bat buoc, sau ngay muon va khong qua ngay muon + loan_days ($rule = null: chua kiem tra toi da).
+     *
      * @param ?array{user_type: int, max_books: int, loan_days: int, renew_days: int, max_renew: int} $rule
      * @param array<string, string> $errors
      */
@@ -1467,10 +1497,8 @@ class TransactionModel
         array &$errors
     ): ?string {
         if ($returnPlanDate === null || trim($returnPlanDate) === '') {
-            if ($rule === null) {
-                return null;
-            }
-            return loan_rule_default_due_date($today, (int) $rule['loan_days']);
+            $errors['return_plan_date'] = 'Hãy chọn hạn trả.';
+            return null;
         }
 
         $trimmed = trim($returnPlanDate);
@@ -1485,8 +1513,14 @@ class TransactionModel
             return null;
         }
 
-        if ($trimmed < $today) {
-            $errors['return_plan_date'] = 'Ngày hẹn trả phải lớn hơn hoặc bằng ngày mượn (' . $today . ').';
+        if ($trimmed <= $today) {
+            $errors['return_plan_date'] = 'Hạn trả phải sau ngày mượn.';
+            return null;
+        }
+
+        if ($rule !== null && $trimmed > loan_rule_default_due_date($today, (int) $rule['loan_days'])) {
+            $errors['return_plan_date'] = $this->formatUserTypeLabel((int) $rule['user_type'])
+                . ' được mượn tối đa ' . (int) $rule['loan_days'] . ' ngày.';
             return null;
         }
 
@@ -1505,7 +1539,7 @@ class TransactionModel
 
         $desc = trim($description);
         if (mb_strlen($desc, 'UTF-8') > 500) {
-            $errors['description'] = 'Ghi chú tối đa 500 ký tự.';
+            $errors['description'] = 'Không nhập quá 500 ký tự.';
             return '';
         }
 

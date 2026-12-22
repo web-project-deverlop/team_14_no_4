@@ -3,10 +3,7 @@
 
   <main class="page-stage">
     <section class="blk">
-      <h3>
-        CHI TIẾT LỊCH SỬ MƯỢN —
-        {{ targetType === 'book' ? 'THEO SÁCH' : 'THEO BẠN ĐỌC' }}
-      </h3>
+      <h3>CHI TIẾT LỊCH SỬ MƯỢN</h3>
 
       <div v-if="errorMessage" class="alert alert-error" role="alert">
         {{ errorMessage }}

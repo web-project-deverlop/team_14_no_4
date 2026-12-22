@@ -11,8 +11,11 @@
   <main class="page-stage">
     <section class="blk">
       <div class="page-head">
-        <h3>TRA CỨU SÁCH (OPAC)</h3>
+        <h3>TRA CỨU SÁCH</h3>
         <div v-if="authStore.authenticated" class="page-head-actions">
+          <router-link v-if="authStore.role === 'user'" to="/user/my-books" class="btn">
+            Sách của tôi
+          </router-link>
           <router-link :to="homePath" class="btn">Trang chủ</router-link>
         </div>
       </div>
@@ -27,9 +30,9 @@
               name="category_id"
               :disabled="loading"
             >
-              <option value="">Tất cả</option>
+              <option value="">-- Tất cả --</option>
               <option v-for="cat in categories" :key="cat.id" :value="String(cat.id)">
-                {{ formatCategoryLabel(cat) }}
+                {{ cat.name }}
               </option>
             </select>
           </div>
@@ -43,14 +46,14 @@
               v-model="filters.q"
               type="text"
               name="q"
-              placeholder="Nhập tên sách, tác giả hoặc ISBN..."
+              placeholder="Tên sách, tác giả, ISBN, NXB"
               :disabled="loading"
             />
           </div>
         </div>
 
         <div class="fr">
-          <label for="opac-filter-available">Tình trạng</label>
+          <span aria-hidden="true"></span>
           <div class="ctl">
             <div class="ctl-row">
               <label class="checkbox-inline" for="opac-filter-available">
@@ -61,7 +64,7 @@
                   name="available_only"
                   :disabled="loading"
                 />
-                <span>Chỉ hiển thị sách còn sẵn</span>
+                <span>Chỉ sách còn có thể mượn</span>
               </label>
             </div>
           </div>
@@ -97,57 +100,51 @@
               <th>Tên sách</th>
               <th>Tác giả</th>
               <th>Thể loại</th>
+              <th>NXB / năm</th>
               <th>Vị trí kệ</th>
-              <th class="num">Tồn kho</th>
-              <th>Trạng thái</th>
-              <th>Thao tác</th>
+              <th>Tình trạng</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="loading && items.length === 0">
-              <td colspan="9" class="empty-cell">Đang tải danh sách sách...</td>
+              <td colspan="8" class="empty-cell">Đang tải danh sách sách...</td>
             </tr>
             <tr v-else-if="!loading && items.length === 0">
-              <td colspan="9" class="empty-cell">Không tìm thấy sách nào.</td>
+              <td colspan="8" class="empty-cell">Không tìm thấy sách nào.</td>
             </tr>
             <tr v-for="(item, idx) in items" v-else :key="item.id">
               <td>{{ (pagination.page - 1) * pagination.per_page + idx + 1 }}</td>
               <td>
-                <div v-if="getCoverSrc(item)" class="cover-thumb">
+                <button
+                  v-if="getCoverSrc(item)"
+                  type="button"
+                  class="cover-thumb"
+                  :title="`Xem ảnh bìa của ${item.name}`"
+                  @click="openLightbox(item)"
+                >
                   <img
                     :src="getCoverSrc(item)"
                     :alt="item.name"
                     class="cover-thumb-img"
                     @error="markCoverBroken(item.id)"
                   />
-                </div>
+                </button>
                 <span v-else class="cover-placeholder" aria-hidden="true">Bìa</span>
               </td>
               <td>
                 <router-link :to="bookDetailLocation(item.id)" class="book-link">
                   {{ item.name }}
                 </router-link>
-                <div v-if="item.publisher || item.publish_year" class="cell-sub">
-                  {{ formatPublisherLine(item) }}
-                </div>
               </td>
               <td>{{ item.author }}</td>
-              <td>{{ formatItemCategory(item) }}</td>
+              <td>{{ item.category_name || '—' }}</td>
+              <td>{{ formatPublisherLine(item) || '—' }}</td>
               <td class="nw">{{ item.shelf || '—' }}</td>
-              <td class="num nw">{{ item.available_count }} / {{ item.quantity }}</td>
               <td>
-                <span v-if="Number(item.available_count) > 0" class="tg ok">Còn sách</span>
-                <template v-else>
-                  <span class="tg qh">Hết sách</span>
-                  <div v-if="item.expected_return_date" class="cell-sub">
-                    Dự kiến trả: {{ item.expected_return_date }}
-                  </div>
-                </template>
-              </td>
-              <td class="act">
-                <router-link :to="bookDetailLocation(item.id)" class="btn sm">
-                  Xem chi tiết
-                </router-link>
+                <span v-if="Number(item.available_count) > 0" class="tg ok">
+                  Còn {{ item.available_count }} / {{ item.quantity }}
+                </span>
+                <span v-else class="tg huy">{{ formatOutOfStock(item) }}</span>
               </td>
             </tr>
           </tbody>
@@ -165,12 +162,20 @@
       />
     </section>
   </main>
+
+  <ImageLightbox
+    :open="lightbox.open"
+    :src="lightbox.src"
+    :alt="lightbox.alt"
+    @close="closeLightbox"
+  />
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
+import ImageLightbox from '../../components/ImageLightbox.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
 import { apiRequest, buildAssetUrl } from '../../services/api';
 import { authStore } from '../../stores/auth';
@@ -207,23 +212,23 @@ const pagination = reactive({
   total_pages: 1,
 });
 
-function formatCategoryLabel(cat) {
-  if (!cat) return '';
-  return cat.code ? `${cat.code} — ${cat.name}` : cat.name;
-}
-
-function formatItemCategory(item) {
-  if (item.category_code && item.category_name) {
-    return `${item.category_code} — ${item.category_name}`;
-  }
-  return item.category_name || '—';
-}
+const lightbox = reactive({
+  open: false,
+  src: '',
+  alt: '',
+});
 
 function formatPublisherLine(item) {
   const parts = [];
   if (item.publisher) parts.push(item.publisher);
   if (item.publish_year) parts.push(String(item.publish_year));
-  return parts.join(' • ');
+  return parts.join(', ');
+}
+
+function formatOutOfStock(item) {
+  return item.expected_return_date
+    ? `Hết — dự kiến có lại ${item.expected_return_date}`
+    : 'Hết';
 }
 
 function getCoverSrc(item) {
@@ -235,6 +240,18 @@ function markCoverBroken(id) {
   if (id !== undefined && id !== null) {
     brokenCovers[id] = true;
   }
+}
+
+function openLightbox(item) {
+  const src = getCoverSrc(item);
+  if (!src) return;
+  lightbox.src = src;
+  lightbox.alt = item.name;
+  lightbox.open = true;
+}
+
+function closeLightbox() {
+  lightbox.open = false;
 }
 
 function buildCurrentQuery() {
@@ -397,8 +414,7 @@ onMounted(() => {
 .checkbox-inline {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
+  gap: 6px;
   font-size: 13px;
   font-weight: 400;
   color: var(--ink);
@@ -430,12 +446,21 @@ onMounted(() => {
 }
 
 .cover-thumb {
+  display: block;
   width: 40px;
   height: 54px;
+  padding: 0;
+  cursor: pointer;
   border-radius: 4px;
   overflow: hidden;
   border: 1px solid var(--line);
   background: var(--sky-xl);
+}
+
+.cover-thumb:hover,
+.cover-thumb:focus-visible {
+  border-color: var(--sky);
+  box-shadow: 0 0 0 2px rgba(43, 138, 219, 0.2);
 }
 
 .cover-thumb-img {

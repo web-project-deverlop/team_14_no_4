@@ -25,6 +25,9 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
     }
 
     $result = upload_validate_and_store($uploadedFile, $target, $dryRun);
+    if (!$dryRun) {
+        upload_mark_pending($target, $result['filename']);
+    }
     $message = $dryRun ? 'Tệp ảnh hợp lệ.' : 'Tải ảnh lên thành công.';
     json_response(true, $message, $result, 200);
 }

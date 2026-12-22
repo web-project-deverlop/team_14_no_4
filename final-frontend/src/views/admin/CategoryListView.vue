@@ -3,32 +3,26 @@
 
   <main class="page-stage">
     <section class="blk">
-      <div class="page-head">
-        <h3>THỂ LOẠI &gt; TÌM KIẾM</h3>
-        <div class="page-head-actions">
-          <router-link to="/admin" class="btn">Trang chủ</router-link>
-          <router-link to="/admin/categories/create" class="btn pri">+ Thêm mới</router-link>
-        </div>
-      </div>
+      <h3>THỂ LOẠI &gt; TÌM KIẾM</h3>
 
       <form class="search-form" novalidate @submit.prevent="handleSearch">
         <div class="fr">
           <label for="category-keyword">Từ khóa</label>
           <div class="ctl">
-            <div class="ctl-row">
-              <input
-                id="category-keyword"
-                v-model="keywordInput"
-                type="text"
-                name="q"
-                placeholder="Nhập mã hoặc tên thể loại..."
-                :disabled="loading"
-              />
-              <button type="submit" class="btn pri" :disabled="loading">
-                {{ loading ? 'Đang tìm...' : 'Tìm kiếm' }}
-              </button>
-            </div>
+            <input
+              id="category-keyword"
+              v-model="keywordInput"
+              type="text"
+              name="q"
+              :disabled="loading"
+            />
           </div>
+        </div>
+
+        <div class="btns">
+          <button type="submit" class="btn pri" :disabled="loading">
+            {{ loading ? 'Đang tìm...' : 'Tìm kiếm' }}
+          </button>
         </div>
       </form>
 
@@ -56,7 +50,13 @@
         </button>
       </div>
 
-      <p class="count">Số thể loại tìm thấy: {{ pagination.total }}</p>
+      <div class="cnt-row">
+        <p class="count">Số thể loại tìm thấy: {{ pagination.total }}</p>
+        <span class="list-links">
+          <router-link to="/admin/categories/create">Thêm mới</router-link>
+          <router-link to="/admin">Trang chủ</router-link>
+        </span>
+      </div>
 
       <div class="table-wrap">
         <table class="lst">
@@ -86,13 +86,13 @@
               <td class="act">
                 <button
                   type="button"
-                  class="btn danger"
+                  class="btn"
                   :disabled="deleting"
                   @click="openDeleteDialog(item)"
                 >
                   Xóa
                 </button>
-                <router-link :to="`/admin/categories/${item.id}/edit`" class="btn sm">
+                <router-link :to="`/admin/categories/${item.id}/edit`" class="btn">
                   Sửa
                 </router-link>
               </td>
@@ -107,6 +107,7 @@
         :total="pagination.total"
         :total-pages="pagination.total_pages"
         :per-page-options="[10, 20]"
+        :disabled="loading"
         @change="handlePaginationChange"
       />
     </section>
@@ -271,28 +272,10 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-bottom: 10px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-}
-
-.page-head h3 {
-  margin: 0;
-  font-size: 15px;
-  color: var(--sky-d);
-  letter-spacing: 0.02em;
-}
-
-.page-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.list-links {
+  display: inline-flex;
+  gap: 14px;
+  font-size: 13px;
 }
 
 .search-form {
@@ -314,15 +297,5 @@ onMounted(() => {
   line-height: 1;
   cursor: pointer;
   padding: 0 4px;
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-.empty-cell {
-  text-align: center;
-  color: var(--muted);
-  padding: 18px 12px;
 }
 </style>

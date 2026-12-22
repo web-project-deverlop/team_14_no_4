@@ -74,10 +74,10 @@
             <button type="submit" class="btn pri" :disabled="submitting">
               {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
             </button>
-            <router-link to="/admin/categories" class="btn">
-              Quay lại danh sách
-            </router-link>
           </div>
+          <p class="center">
+            <router-link to="/admin/categories">Quay lại danh sách</router-link>
+          </p>
         </form>
       </template>
 
@@ -126,7 +126,7 @@
         <div class="btns">
           <button
             type="button"
-            class="btn"
+            class="btn pri"
             :disabled="submitting"
             @click="goBackToInput"
           >
@@ -145,57 +145,10 @@
 
       <!-- Step 3: Complete -->
       <template v-else>
-        <div class="alert alert-success" role="status">
-          {{ successMessage }}
-        </div>
-
-        <div class="fr">
-          <label for="done-code">Mã thể loại</label>
-          <div class="ctl">
-            <input
-              id="done-code"
-              type="text"
-              :value="createdCategory.code"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-name">Tên thể loại</label>
-          <div class="ctl">
-            <input
-              id="done-name"
-              type="text"
-              :value="createdCategory.name"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="fr">
-          <label for="done-sort-order">Thứ tự hiển thị</label>
-          <div class="ctl">
-            <input
-              id="done-sort-order"
-              type="text"
-              :value="createdCategory.sort_order"
-              readonly
-            />
-          </div>
-        </div>
-
-        <div class="btns">
-          <router-link to="/admin" class="btn pri">
-            Trở về trang chủ
-          </router-link>
-          <router-link to="/admin/categories" class="btn">
-            Xem danh sách thể loại
-          </router-link>
-          <button type="button" class="btn" @click="handleReset">
-            Đăng ký thêm
-          </button>
-        </div>
+        <p class="msg" role="status">{{ successMessage }}</p>
+        <p class="center">
+          <router-link to="/admin">Trở về trang chủ admin</router-link>
+        </p>
       </template>
     </section>
   </main>
@@ -223,12 +176,6 @@ const form = reactive({
 });
 
 const confirmedData = reactive({
-  code: '',
-  name: '',
-  sort_order: '',
-});
-
-const createdCategory = reactive({
   code: '',
   name: '',
   sort_order: '',
@@ -353,14 +300,6 @@ async function handleCreate() {
       csrfToken: authStore.csrfToken,
     });
 
-    const saved = res?.data ?? {};
-    createdCategory.code = saved.code ?? confirmedData.code;
-    createdCategory.name = saved.name ?? confirmedData.name;
-    createdCategory.sort_order =
-      saved.sort_order !== undefined && saved.sort_order !== null
-        ? String(saved.sort_order)
-        : confirmedData.sort_order;
-
     successMessage.value =
       res?.message || 'Bạn đã đăng ký thành công thể loại.';
     currentStep.value = 3;
@@ -376,20 +315,5 @@ async function handleCreate() {
   } finally {
     submitting.value = false;
   }
-}
-
-function handleReset() {
-  clearErrors();
-  form.code = '';
-  form.name = '';
-  form.sort_order = '';
-  confirmedData.code = '';
-  confirmedData.name = '';
-  confirmedData.sort_order = '';
-  createdCategory.code = '';
-  createdCategory.name = '';
-  createdCategory.sort_order = '';
-  successMessage.value = 'Bạn đã đăng ký thành công thể loại.';
-  currentStep.value = 1;
 }
 </script>

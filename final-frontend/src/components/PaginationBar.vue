@@ -5,9 +5,10 @@
         Hiển thị
         <select :value="perPage" :disabled="disabled" aria-label="Số dòng mỗi trang" @change="onPerPageChange">
           <option v-for="opt in perPageOptions" :key="opt" :value="opt">
-            {{ opt }} dòng/trang
+            {{ opt }}
           </option>
         </select>
+        dòng / trang
       </label>
       <span class="pg-info">{{ rangeText }}</span>
     </div>
