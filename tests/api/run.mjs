@@ -1,22 +1,36 @@
 // Bộ test API. Chạy từ thư mục gốc của repo: node tests/api/run.mjs
+// Chỉ chạy vài nhóm:                      node tests/api/run.mjs mail loan
 //
 // Chỉ dùng CSDL "final_course_test" (tự tạo, tự xóa) và một bản sao tạm của
 // final-api; không đụng tới CSDL "final_course" hay mã nguồn trong repo.
 //
 // Biến môi trường: TEST_DB_HOST, TEST_DB_PORT, TEST_DB_USER, TEST_DB_PASSWORD,
-// MYSQL_BIN, PHP_BIN (giá trị mặc định nằm trong lib/config.mjs).
+// TEST_DB_SUFFIX (để chạy song song), MYSQL_BIN, PHP_BIN (giá trị mặc định nằm trong lib/config.mjs).
 
-import { config, sleep, TEST_DB } from './lib/config.mjs';
+import { sleep } from './lib/config.mjs';
 import { TestEnvironment } from './lib/environment.mjs';
-import { assertServerDate, dropDatabase, MysqlSession, resetDatabase } from './lib/mysql.mjs';
+import { acquireSuiteLock, assertServerDate, dropDatabase, resetDatabase } from './lib/mysql.mjs';
 import { Reporter } from './lib/reporter.mjs';
 import * as seed from './suites/seed.mjs';
 import * as ledger from './suites/ledger.mjs';
 import * as loan from './suites/loan.mjs';
 import * as book from './suites/book.mjs';
 import * as account from './suites/account.mjs';
+import * as mail from './suites/mail.mjs';
+import * as access from './suites/access.mjs';
+import * as category from './suites/category.mjs';
+import * as browse from './suites/browse.mjs';
+import * as upload from './suites/upload.mjs';
+import * as reader from './suites/reader.mjs';
 
-const SUITES = [seed, ledger, loan, book, account];
+const ALL_SUITES = { seed, ledger, loan, book, account, mail, access, category, browse, upload, reader };
+const requested = process.argv.slice(2);
+const unknown = requested.filter((key) => !Object.hasOwn(ALL_SUITES, key));
+if (unknown.length > 0) {
+  console.error(`Không có nhóm: ${unknown.join(', ')}. Chọn trong: ${Object.keys(ALL_SUITES).join(', ')}.`);
+  process.exit(1);
+}
+const SUITES = requested.length > 0 ? requested.map((key) => ALL_SUITES[key]) : Object.values(ALL_SUITES);
 const TIME_LIMIT_MS = 5 * 60_000;
 
 const t = new Reporter();
@@ -24,16 +38,6 @@ const environment = new TestEnvironment();
 let suiteLock = null;
 let ownsDatabase = false;
 let cleanup = null;
-
-/** Chặn hai lần chạy cùng lúc trên một máy chủ, vì chúng dùng chung final_course_test. */
-async function acquireSuiteLock() {
-  suiteLock = new MysqlSession();
-  const acquired = await suiteLock.run(`SELECT GET_LOCK('${TEST_DB}_suite', 0)`);
-  if (acquired !== '1') {
-    throw new Error(`Một lần chạy khác đang dùng ${TEST_DB} trên ${config.host}:${config.port}.`);
-  }
-  ownsDatabase = true;
-}
 
 /** Dữ liệu mẫu tính theo ngày hiện tại, nên không để lần chạy vắt qua nửa đêm (giờ Việt Nam). */
 async function avoidMidnight() {
@@ -48,7 +52,8 @@ async function avoidMidnight() {
 async function main() {
   await avoidMidnight();
   assertServerDate();
-  await acquireSuiteLock();
+  suiteLock = await acquireSuiteLock();
+  ownsDatabase = true;
   resetDatabase();
   await environment.start();
 

@@ -88,6 +88,75 @@ jobs:
       - name: Chạy kiểm thử API
         run: node tests/api/run.mjs
 
+  ui-tests:
+    name: Kiểm thử giao diện
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Ho_Chi_Minh
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_PORT: 3306
+      TEST_DB_USER: root
+      TEST_DB_PASSWORD: ''
+      MYSQL_BIN: mysql
+      PHP_BIN: php
+      BROWSER_CHANNEL: chrome
+    services:
+      # Cùng dòng MariaDB 10.4 với XAMPP của nhóm. CSDL tạm, bị xóa khi job kết thúc.
+      db:
+        image: mariadb:10.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 1
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          extensions: pdo_mysql, mbstring, fileinfo, openssl
+          coverage: none
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: |
+            final-frontend/package-lock.json
+            tests/ui/package-lock.json
+
+      - name: Cài thư viện frontend
+        run: npm ci
+        working-directory: final-frontend
+
+      # Chỉ có playwright-core: dùng Chrome cài sẵn trên runner, không tải trình duyệt.
+      - name: Cài thư viện kiểm thử
+        run: npm ci
+        working-directory: tests/ui
+
+      # API dùng giờ Việt Nam; CSDL phải cùng múi giờ để CURDATE() không lệch ngày.
+      - name: Đặt múi giờ CSDL
+        run: mysql -h 127.0.0.1 -P 3306 -u root -e "SET GLOBAL time_zone = '+07:00'; SELECT VERSION();"
+
+      - name: Chạy kiểm thử giao diện
+        run: node tests/ui/run.mjs
+
+      - name: Lưu ảnh chụp màn hình khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-screenshots
+          path: tests/ui/artifacts
+          if-no-files-found: ignore
+          retention-days: 7
+
   frontend-build:
     name: Build frontend
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository

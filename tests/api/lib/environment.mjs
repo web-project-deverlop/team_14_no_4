@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { config, REAL_DB, ROOT, sleep, TEST_DB } from './config.mjs';
+import { config, REAL_DB, REAL_DB_REFERENCE, ROOT, sleep, TEST_DB } from './config.mjs';
 import { startSmtpSink } from './smtp_sink.mjs';
 
 const PROBE_FILE = '_test_probe.php';
@@ -20,6 +20,11 @@ export class TestEnvironment {
 
   get apiDir() {
     return path.join(this.#tempDir, 'final-api');
+  }
+
+  /** Các thư đã gửi tới một địa chỉ, cũ trước mới sau. */
+  mailsTo(email) {
+    return this.#smtp.messages.filter((message) => message.to === email);
   }
 
   uploadExists(target, filename) {
@@ -76,6 +81,9 @@ echo json_encode([
     const settings = {
       error_log: path.join(this.#tempDir, `${name}-error.log`),
       'session.save_path': path.join(this.#tempDir, 'sessions'),
+      // Như php.ini của XAMPP và php.ini mẫu; PHP trên CI chạy không có php.ini.
+      output_buffering: '4096',
+      post_max_size: '8M',
     };
     const args = Object.entries(settings).flatMap(([key, value]) => ['-d', `${key}="${value}"`]);
     const child = spawn(config.phpBin, [...args, '-S', `127.0.0.1:${port}`, '-t', this.apiDir], {
@@ -210,7 +218,7 @@ function assertNoRealDatabase(directory) {
   for (const file of fs.readdirSync(directory, { recursive: true })) {
     if (!file.endsWith('.php')) continue;
     const source = fs.readFileSync(path.join(directory, file), 'utf8');
-    if (new RegExp(`${REAL_DB}(?!_test\\b)`, 'i').test(source)) {
+    if (REAL_DB_REFERENCE.test(source)) {
       throw new Error(`${file} vẫn nhắc tới ${REAL_DB}, dừng để bảo vệ CSDL thật.`);
     }
   }

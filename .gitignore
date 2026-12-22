@@ -2,6 +2,10 @@
 final-frontend/node_modules/
 final-frontend/dist/
 
+# UI test dependencies & failure screenshots
+tests/ui/node_modules/
+tests/ui/artifacts/
+
 # Environment & local secret configs
 .env
 .env.local

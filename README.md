@@ -109,6 +109,9 @@ GitHub Actions chạy `.github/workflows/ci.yml` mỗi khi push lên bất kỳ 
 |---|---|---|
 | **Cú pháp PHP** | `php -l` mọi tệp trong `final-api` (PHP `8.6`) | `php -l <tệp>` |
 | **Kiểm thử API** | Gọi API thật với CSDL tạm `final_course_test` (MariaDB `10.4`) | `node tests/api/run.mjs` |
+| **Kiểm thử giao diện** | Chrome thật với CSDL tạm `final_course_test_ui`: mọi màn hình, phân quyền, đăng ký, quên mật khẩu, mượn/trả, thể loại, sách, bạn đọc, hồ sơ, tra cứu, lịch sử | `node tests/ui/run.mjs` (xem bên dưới) |
 | **Build frontend** | `npm ci` và `npm run build` (Node.js `26`) | `cd final-frontend`, rồi `npm run build` |
 
-Chỉ merge khi cả 3 job đều xanh. Job đỏ: mở tab **Actions**, chọn lượt chạy và xem log của bước lỗi.
+Chạy kiểm thử giao diện trên máy: cài thư viện một lần bằng `npm ci` trong `final-frontend` và trong `tests/ui`, bật MariaDB, rồi chạy `node tests/ui/run.mjs` ở thư mục gốc. Có thể chỉ chạy vài nhóm, ví dụ `node tests/ui/run.mjs loan category`. Bộ test dùng Chrome có sẵn trên máy, không có thì dùng Edge; đặt `BROWSER_CHANNEL=chrome` hoặc `msedge` để chọn. Nếu `mysql` hoặc `php` không nằm trong `PATH` thì đặt `MYSQL_BIN` và `PHP_BIN`.
+
+Chỉ merge khi cả 4 job đều xanh. Job đỏ: mở tab **Actions**, chọn lượt chạy và xem log của bước lỗi. Job **Kiểm thử giao diện** đỏ thì tải thêm ảnh chụp màn hình `ui-screenshots` ở cuối trang lượt chạy (trên máy: `tests/ui/artifacts/`).

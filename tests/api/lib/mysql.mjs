@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { config, REAL_DB, ROOT, sleep, TEST_DB, TIME_ZONE } from './config.mjs';
+import { config, REAL_DB, REAL_DB_REFERENCE, ROOT, sleep, TEST_DB, TIME_ZONE } from './config.mjs';
 
 // Chỉ dùng tham số mà cả client MySQL 8 lẫn MariaDB đều hiểu.
 const CLIENT_ARGS = [
@@ -81,14 +81,14 @@ const STRING_OR_COMMENT =
 
 /**
  * Đổi tên CSDL trong nội dung file SQL và dừng ngay nếu câu lệnh nào vẫn có thể
- * chạm vào CSDL khác ngoài final_course_test.
+ * chạm vào CSDL khác ngoài TEST_DB.
  */
 export function retargetSql(source, label) {
   const sql = source.replace(new RegExp(`\\b${REAL_DB}\\b`, 'gi'), TEST_DB);
 
   const isString = (token) => token[0] === "'" || token[0] === '"';
   const executable = sql.replace(STRING_OR_COMMENT, (token) => (isString(token) ? token : ' '));
-  if (new RegExp(`${REAL_DB}(?!_test\\b)`, 'i').test(executable)) {
+  if (REAL_DB_REFERENCE.test(executable)) {
     throw new Error(`${label}: vẫn còn tham chiếu tới ${REAL_DB}, dừng để bảo vệ CSDL thật.`);
   }
 
@@ -124,6 +124,17 @@ export function resetDatabase() {
   dropDatabase();
   runClient(schema);
   runClient(seed);
+}
+
+/** Chặn hai lần chạy cùng lúc trên một máy chủ, vì chúng dùng chung CSDL test. */
+export async function acquireSuiteLock() {
+  const session = new MysqlSession();
+  const acquired = await session.run(`SELECT GET_LOCK('${TEST_DB}_suite', 0)`);
+  if (acquired !== '1') {
+    await session.close();
+    throw new Error(`Một lần chạy khác đang dùng ${TEST_DB} trên ${config.host}:${config.port}.`);
+  }
+  return session;
 }
 
 /** Một phiên mysql giữ mở, để giữ khóa hoặc transaction qua nhiều bước. */

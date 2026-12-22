@@ -101,4 +101,51 @@ export async function run({ t, environment }) {
   t.check('sổ mượn trả trả về rỗng khi không có bạn đọc khớp', r.data?.pagination?.total === 0, r);
   r = await admin.get('ledger_history.php');
   t.check('lịch sử mượn trả tải được', r.status === 200, r);
+
+  // Ghi chú (tình trạng sách lúc mượn) hiện trong sổ mượn trả và chi tiết lịch sử.
+  const note = 'sách còn mới tinh\n<b>rách bìa</b> & "ố" trang 5';
+  const withNote = (description) => ({ ...loan(student, otherBook, dateFromToday(7)), description });
+  for (const [step, send] of steps) {
+    r = await send(withNote('ộ'.repeat(501)));
+    t.check(
+      `ghi chú 501 ký tự bị từ chối khi ${step}`,
+      r.status === 422 && r.errors?.description === 'Không nhập quá 500 ký tự.',
+      r,
+    );
+  }
+  r = await validate(withNote('ộ'.repeat(500)));
+  t.check('ghi chú đúng 500 ký tự: xác nhận được', r.status === 200, r);
+
+  r = await save(withNote(note));
+  t.check('phiếu có ghi chú nhiều dòng: lưu được', r.status === 201, r);
+  const notedLoan = number(`
+    SELECT id FROM book_transactions
+    WHERE user_id = ${student} AND book_id = ${otherBook} AND return_actual_date IS NULL`);
+  const studentEmail = encodeURIComponent(
+    scalar(`SELECT email FROM users WHERE id = ${student}`),
+  );
+  const noteFrom = async (path) =>
+    (await admin.get(path)).data?.items?.find((item) => item.id === notedLoan)?.description;
+  const histories = [
+    ['sách', `ledger_history.php?book_id=${otherBook}&per_page=20`],
+    ['bạn đọc', `ledger_history.php?user_id=${student}&per_page=20`],
+  ];
+  t.equal(
+    'sổ mượn trả giữ nguyên văn ghi chú',
+    await noteFrom(`ledger.php?reader=${studentEmail}&per_page=20`),
+    note,
+  );
+  for (const [label, path] of histories) {
+    t.equal(`lịch sử theo ${label} giữ nguyên văn ghi chú`, await noteFrom(path), note);
+  }
+
+  r = await admin.post('ledger.php?action=return', { id: notedLoan });
+  t.check('trả sách của phiếu có ghi chú thành công', r.status === 200, r);
+  for (const [label, path] of histories) {
+    t.equal(`lịch sử theo ${label} vẫn còn ghi chú sau khi trả sách`, await noteFrom(path), note);
+  }
+
+  // Giao diện xin 16 bạn đọc để biết có nhiều hơn 15 hay không.
+  r = await admin.get('loan.php?action=readers&limit=16');
+  t.equal('danh sách bạn đọc trả đủ 16 người khi limit=16', r.data?.items?.length, 16);
 }
