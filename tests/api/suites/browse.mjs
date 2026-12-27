@@ -365,20 +365,20 @@ async function checkDashboard(t, admin) {
     number(`SELECT COUNT(*) FROM book_transactions WHERE ${OPEN} AND ${where}`);
   const { data } = await admin.get('dashboard.php');
   const expected = {
-    total_book_titles: number('SELECT COUNT(*) FROM books'),
-    total_book_copies: number('SELECT SUM(quantity) FROM books'),
-    currently_borrowed: count('TRUE'),
+    book_titles: number('SELECT COUNT(*) FROM books'),
+    book_copies: number('SELECT SUM(quantity) FROM books'),
+    borrowing_count: count('TRUE'),
     overdue_count: count('return_plan_date < CURDATE()'),
-    due_in_3_days: count('return_plan_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 3 DAY'),
+    due_soon_count: count('return_plan_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 3 DAY'),
   };
   for (const [label, key] of [
-    ['số đầu sách', 'total_book_titles'],
-    ['tổng số cuốn', 'total_book_copies'],
-    ['số cuốn đang được mượn', 'currently_borrowed'],
+    ['số đầu sách', 'book_titles'],
+    ['tổng số cuốn', 'book_copies'],
+    ['số cuốn đang được mượn', 'borrowing_count'],
     ['số phiếu quá hạn', 'overdue_count'],
-    ['số phiếu đến hạn trong 3 ngày tới', 'due_in_3_days'],
+    ['số phiếu đến hạn trong 3 ngày tới', 'due_soon_count'],
   ]) {
-    t.equal(`bảng điều khiển: ${label}`, data?.kpi?.[key], expected[key]);
+    t.equal(`bảng điều khiển: ${label}`, data?.kpis?.[key], expected[key]);
   }
 
   const overdue = rows(`
@@ -408,13 +408,13 @@ async function checkMyBooks(t, environment, { readerId, readerEmail, otherId }) 
     'SELECT max_books, renew_days, max_renew FROM loan_rules WHERE user_type = 2',
   );
   const mine = (where) => number(`SELECT COUNT(*) FROM book_transactions WHERE user_id = ${readerId} AND ${where}`);
-  const { kpi, active_items: active = [] } = r.data ?? {};
+  const { summary, active_loans: active = [] } = r.data ?? {};
   t.check(
     'sách của tôi: số đang mượn, tối đa và quá hạn đúng',
-    kpi?.borrowing_count === mine(OPEN) &&
-      kpi.max_books === Number(maxBooks) &&
-      kpi.overdue_count === mine(`${OPEN} AND return_plan_date < CURDATE()`),
-    kpi ?? r,
+    summary?.borrowing_count === mine(OPEN) &&
+      summary.max_books === Number(maxBooks) &&
+      summary.overdue_count === mine(`${OPEN} AND return_plan_date < CURDATE()`),
+    summary ?? r,
   );
 
   const canRenew = `(bt.return_plan_date >= CURDATE() AND bt.renew_count < ${maxRenew})`;
@@ -425,7 +425,7 @@ async function checkMyBooks(t, environment, { readerId, readerEmail, otherId }) 
     FROM book_transactions bt JOIN books b ON b.id = bt.book_id
     WHERE bt.user_id = ${readerId} AND bt.${OPEN}`);
   const actual = active.map((i) =>
-    asRow([i.id, i.book_name, i.borrowed_date, i.return_plan_date, i.renew_count, i.overdue_days,
+    asRow([i.id, i.book_name, i.borrowed_date, i.return_plan_date, i.renew_count, i.days_diff,
       Number(i.can_renew), i.new_return_plan_date]),
   );
   t.check(
@@ -445,8 +445,8 @@ async function checkMyBooks(t, environment, { readerId, readerEmail, otherId }) 
     WHERE bt.user_id = ${readerId} AND bt.return_actual_date IS NOT NULL`);
   const history = [];
   for (let page = 1; page <= Math.ceil(returned.length / 10); page++) {
-    r = await reader.get(`my_books.php?page=${page}`);
-    history.push(...(r.data?.history?.items ?? []));
+    r = await reader.get(`my_books.php?history_page=${page}`);
+    history.push(...(r.data?.returned_history?.items ?? []));
   }
   const historyRows = history.map((i) =>
     asRow([i.id, i.book_name, i.borrowed_date, i.return_plan_date, i.return_actual_date, i.status_label]),
@@ -454,8 +454,8 @@ async function checkMyBooks(t, environment, { readerId, readerEmail, otherId }) 
   t.check(
     'sách của tôi: lịch sử đã trả phân trang 10, đủ phiếu, đúng hạn hay trả muộn, mới trả trước',
     returned.length > 10 &&
-      r.data?.history?.pagination?.total === returned.length &&
-      r.data.history.pagination.per_page === 10 &&
+      r.data?.returned_history?.pagination?.total === returned.length &&
+      r.data.returned_history.pagination.per_page === 10 &&
       sameSet(historyRows, returned) &&
       isSorted(history.map((i) => i.return_actual_date), descending),
     { nhận: historyRows, mong_đợi: returned },
@@ -496,9 +496,9 @@ async function checkMyBooks(t, environment, { readerId, readerEmail, otherId }) 
   t.check(
     'bạn đọc chưa mượn sách nào nhận danh sách rỗng',
     r.status === 200 &&
-      r.data.active_items.length === 0 &&
-      r.data.history.items.length === 0 &&
-      r.data.kpi.nearest_due_date === null,
+      r.data.active_loans.length === 0 &&
+      r.data.returned_history.items.length === 0 &&
+      r.data.summary.nearest_due_date === null,
     r,
   );
 }

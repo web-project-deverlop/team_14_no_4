@@ -23,7 +23,7 @@
             >
               <option value="">-- Tất cả thể loại --</option>
               <option v-for="cat in categories" :key="cat.id" :value="String(cat.id)">
-                {{ cat.name }} ({{ cat.code }})
+                {{ cat.name }}
               </option>
             </select>
           </div>
@@ -64,7 +64,7 @@
                   value="out_of_stock"
                   :disabled="loading"
                 />
-                <span>Hết sách</span>
+                <span>Hết sách (đang được mượn hết)</span>
               </label>
             </div>
             <span class="hint">Không chọn mục nào = hiển thị tất cả</span>
@@ -105,6 +105,10 @@
         </button>
       </div>
 
+      <div v-if="route.query.mode === 'edit'" class="alert alert-info" role="status">
+        Tìm sách cần sửa rồi bấm nút Sửa ở dòng đó.
+      </div>
+
       <p class="count">Số sách tìm thấy: {{ pagination.total }}</p>
 
       <div class="table-wrap">
@@ -128,7 +132,7 @@
               <td colspan="10" class="empty-cell">Đang tải danh sách sách...</td>
             </tr>
             <tr v-else-if="!loading && items.length === 0">
-              <td colspan="10" class="empty-cell">Không tìm thấy sách nào phù hợp điều kiện lọc.</td>
+              <td colspan="10" class="empty-cell">Không tìm thấy sách nào.</td>
             </tr>
             <tr v-for="(item, idx) in items" v-else :key="item.id">
               <td>{{ (pagination.page - 1) * pagination.per_page + idx + 1 }}</td>
@@ -141,7 +145,7 @@
                   @click="openLightbox(item)"
                 >
                   <img
-                    :src="item.cover_url"
+                    :src="buildAssetUrl(item.cover_url)"
                     :alt="`Ảnh bìa ${item.name}`"
                     class="cover-thumb"
                     loading="lazy"
@@ -198,8 +202,8 @@
     v-model:open="confirmOpen"
     title="Xác nhận xóa sách"
     :message="deleteDialogMessage"
-    confirm-text="OK"
-    cancel-text="Cancel"
+    confirm-text="Xóa"
+    cancel-text="Hủy"
     :danger="true"
     :loading="deleting"
     @confirm="confirmDelete"
@@ -211,7 +215,6 @@
     :src="lightbox.src"
     :alt="lightbox.alt"
     :caption="lightbox.caption"
-    title="XEM ẢNH BÌA"
   />
 </template>
 
@@ -222,7 +225,8 @@ import AppHeader from '../../components/AppHeader.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import ImageLightbox from '../../components/ImageLightbox.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
-import { apiRequest } from '../../services/api';
+import { DENIED_ROUTE } from '../../router/denied';
+import { apiRequest, buildAssetUrl } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
 const route = useRoute();
@@ -282,7 +286,7 @@ async function handleAuthError(err) {
     return true;
   }
   if (err?.status === 403) {
-    await router.push('/user');
+    await router.push(DENIED_ROUTE);
     return true;
   }
   return false;
@@ -360,7 +364,7 @@ async function handlePaginationChange({ page, perPage }) {
 
 function openLightbox(item) {
   if (!item.cover_url) return;
-  lightbox.src = item.cover_url;
+  lightbox.src = buildAssetUrl(item.cover_url);
   lightbox.alt = `Ảnh bìa ${item.name}`;
   lightbox.caption = item.isbn ? `${item.name} — ISBN ${item.isbn}` : item.name;
   lightbox.open = true;

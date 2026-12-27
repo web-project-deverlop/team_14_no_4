@@ -31,7 +31,7 @@
               >
                 <option value="">-- Chọn thể loại --</option>
                 <option v-for="cat in categories" :key="cat.id" :value="String(cat.id)">
-                  {{ cat.name }} ({{ cat.code }})
+                  {{ cat.name }}
                 </option>
               </select>
             </div>
@@ -253,44 +253,45 @@
         </div>
 
         <div class="fr">
-          <label>Thể loại</label>
+          <label for="edit-book-confirm-category">Thể loại</label>
           <div class="ctl">
-            <input type="text" :value="confirmedData.category_name" readonly />
+            <input id="edit-book-confirm-category" type="text" :value="confirmedData.category_name" readonly />
           </div>
         </div>
 
         <div class="fr">
-          <label>ISBN</label>
+          <label for="edit-book-confirm-isbn">ISBN</label>
           <div class="ctl">
-            <input type="text" :value="confirmedData.isbn || '(không nhập)'" readonly />
+            <input id="edit-book-confirm-isbn" type="text" :value="confirmedData.isbn || '(không nhập)'" readonly />
           </div>
         </div>
 
         <div class="fr">
-          <label>Tên sách</label>
+          <label for="edit-book-confirm-name">Tên sách</label>
           <div class="ctl">
-            <input type="text" :value="confirmedData.name" readonly />
+            <input id="edit-book-confirm-name" type="text" :value="confirmedData.name" readonly />
           </div>
         </div>
 
         <div class="fr">
-          <label>Tác giả</label>
+          <label for="edit-book-confirm-author">Tác giả</label>
           <div class="ctl">
-            <input type="text" :value="confirmedData.author" readonly />
+            <input id="edit-book-confirm-author" type="text" :value="confirmedData.author" readonly />
           </div>
         </div>
 
         <div class="fr">
-          <label>Nhà xuất bản</label>
+          <label for="edit-book-confirm-publisher">Nhà xuất bản</label>
           <div class="ctl">
-            <input type="text" :value="confirmedData.publisher || '(không nhập)'" readonly />
+            <input id="edit-book-confirm-publisher" type="text" :value="confirmedData.publisher || '(không nhập)'" readonly />
           </div>
         </div>
 
         <div class="fr">
-          <label>Năm xuất bản</label>
+          <label for="edit-book-confirm-publish-year">Năm xuất bản</label>
           <div class="ctl">
             <input
+              id="edit-book-confirm-publish-year"
               type="text"
               :value="confirmedData.publish_year !== null ? String(confirmedData.publish_year) : '(không nhập)'"
               readonly
@@ -299,16 +300,16 @@
         </div>
 
         <div class="fr">
-          <label>Vị trí kệ</label>
+          <label for="edit-book-confirm-shelf">Vị trí kệ</label>
           <div class="ctl">
-            <input type="text" :value="confirmedData.shelf || '(không nhập)'" readonly />
+            <input id="edit-book-confirm-shelf" type="text" :value="confirmedData.shelf || '(không nhập)'" readonly />
           </div>
         </div>
 
         <div class="fr">
-          <label>Số lượng</label>
+          <label for="edit-book-confirm-quantity">Số lượng</label>
           <div class="ctl">
-            <input type="text" :value="String(confirmedData.quantity)" readonly />
+            <input id="edit-book-confirm-quantity" type="text" :value="String(confirmedData.quantity)" readonly />
           </div>
         </div>
 
@@ -326,9 +327,10 @@
         </div>
 
         <div class="fr">
-          <label>Mô tả</label>
+          <label for="edit-book-confirm-description">Mô tả</label>
           <div class="ctl">
             <textarea
+              id="edit-book-confirm-description"
               :value="confirmedData.description || '(không nhập)'"
               rows="4"
               readonly
@@ -363,7 +365,7 @@
             <span><strong>Còn lại:</strong> {{ updatedBook.available_count }}</span>
           </div>
           <div v-if="updatedBook.cover_url" class="cover-preview-box" style="margin-top: 10px">
-            <img :src="updatedBook.cover_url" :alt="updatedBook.name" class="cover-preview-img" />
+            <img :src="buildAssetUrl(updatedBook.cover_url)" :alt="updatedBook.name" class="cover-preview-img" />
           </div>
         </div>
 
@@ -384,7 +386,6 @@
     :src="activePreviewUrl"
     :alt="form.name || 'Ảnh bìa sách'"
     :caption="form.name"
-    title="XEM ẢNH BÌA"
   />
 </template>
 
@@ -394,7 +395,8 @@ import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import ImageLightbox from '../../components/ImageLightbox.vue';
 import StepHeader from '../../components/StepHeader.vue';
-import { apiRequest, apiUpload } from '../../services/api';
+import { DENIED_ROUTE } from '../../router/denied';
+import { apiRequest, apiUpload, buildAssetUrl } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
 const route = useRoute();
@@ -527,7 +529,7 @@ async function handleAuthError(err) {
     return true;
   }
   if (err?.status === 403) {
-    await router.push('/user');
+    await router.push(DENIED_ROUTE);
     return true;
   }
   return false;

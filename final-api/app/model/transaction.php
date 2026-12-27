@@ -1009,7 +1009,7 @@ class TransactionModel
                 $overdueCount += 1;
             } elseif ($daysUntilDue === 0) {
                 $item['status_label'] = 'Hết hạn hôm nay';
-            } elseif ($daysUntilDue > 0 && $daysUntilDue <= 3) {
+            } elseif ($daysUntilDue > 0) {
                 $item['status_label'] = 'Còn ' . $daysUntilDue . ' ngày';
             }
 

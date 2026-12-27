@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../../api/lib/config.mjs';
-import { scalar } from '../../api/lib/mysql.mjs';
+import { dateFromToday, scalar } from '../../api/lib/mysql.mjs';
 import { ADMIN, READER } from '../lib/session.mjs';
 
 export const name = 'Mọi màn hình mở được với đúng vai';
@@ -65,9 +65,9 @@ export function screens() {
         route: '/admin/books/:id/edit',
         path: '/admin/books/93/edit',
         heading: 'SÁCH > SỬA',
-        value: ['#book-edit-name', book],
+        value: ['#edit-book-name', book],
       },
-      { route: '/admin/loans/create', heading: 'MƯỢN SÁCH', ready: (s) => s.page.getByText(/^\d{4}-\d{2}-\d{2}$/) },
+      { route: '/admin/loans/create', heading: 'MƯỢN SÁCH', value: ['Ngày mượn', dateFromToday()] },
       { route: '/admin/ledger', heading: 'SỔ CÁI MƯỢN – TRẢ', ready: row },
       { route: '/admin/history', heading: 'LỊCH SỬ MƯỢN', ready: row },
       {

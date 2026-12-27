@@ -107,7 +107,7 @@ async function lifecycle({ t, environment, s }) {
   await s.equal('Bước 2 hiện đúng các giá trị đã nhập', values, JSON.stringify(BOOK));
   await s.equal('Bước 2 hiện tên thể loại', () => s.field('Thể loại').inputValue(), 'Công nghệ thông tin');
   await s.equal('Bước 2 hiện ISBN', isbnDigits, ISBN);
-  await imageLoaded(s, 'Bước 2 hiện ảnh bìa đã chọn', s.page.getByAltText('Ảnh bìa đã chọn'));
+  await imageLoaded(s, 'Bước 2 hiện ảnh bìa đã chọn', s.page.getByAltText('Xem trước ảnh bìa'));
 
   await s.button('Sửa lại').click();
   await s.see('Sửa lại thì về bước 1', s.heading('1) NHẬP THÔNG TIN'));
@@ -131,7 +131,7 @@ async function lifecycle({ t, environment, s }) {
       `1 | ${TITLE} ISBN ${ISBN} | ${BOOK['Tác giả']} | Công nghệ thông tin | Z9-01 | 3 | 0 | Còn 3`);
   }
 
-  const thumbnail = s.page.getByTitle(`Xem ảnh bìa của ${TITLE}`);
+  const thumbnail = s.page.getByTitle(`Xem ảnh bìa: ${TITLE}`);
   await imageLoaded(s, 'Danh sách hiện ảnh bìa', thumbnail.locator('img'));
   await thumbnail.click();
   await s.see('Bấm ảnh thì mở hộp XEM ẢNH', s.dialog().getByText('XEM ẢNH', { exact: true }));
@@ -150,7 +150,7 @@ async function lifecycle({ t, environment, s }) {
 
   await s.link('Sửa', s.row(TITLE)).click();
   await s.equal('Màn hình sửa nạp đúng dữ liệu', values, JSON.stringify(BOOK));
-  await imageLoaded(s, 'Màn hình sửa hiện ảnh bìa hiện tại', s.page.getByAltText('Ảnh bìa hiện tại'));
+  await imageLoaded(s, 'Màn hình sửa hiện ảnh bìa hiện tại', s.page.getByAltText('Ảnh bìa sách'));
   await s.field('Tên sách').fill('');
   s.expectHttp(422);
   await s.button('Xác nhận').click();

@@ -6,70 +6,36 @@
       <h3>TRANG CHỦ (ADMIN)</h3>
 
       <div class="menu">
-        <div class="menu-group">
+        <div>
           <h4>Thể loại</h4>
-          <div class="menu-links">
-            <router-link to="/admin/categories">
-              <span>Tìm kiếm</span>
-              <span class="milestone-badge t2">T2</span>
-            </router-link>
-            <router-link to="/admin/categories/create">
-              <span>Thêm mới</span>
-              <span class="milestone-badge t2">T2</span>
-            </router-link>
-          </div>
+          <router-link to="/admin/categories">Tìm kiếm</router-link>
+          <router-link to="/admin/categories/create">Thêm mới</router-link>
+          <router-link to="/admin/categories?mode=edit">Sửa</router-link>
         </div>
 
-        <div class="menu-group">
+        <div>
           <h4>Sách</h4>
-          <div class="menu-links">
-            <router-link to="/admin/books">
-              <span>Tìm kiếm</span>
-              <span class="milestone-badge t4">T4</span>
-            </router-link>
-            <router-link to="/admin/books/create">
-              <span>Thêm mới</span>
-              <span class="milestone-badge t4">T4</span>
-            </router-link>
-          </div>
+          <router-link to="/admin/books">Tìm kiếm</router-link>
+          <router-link to="/admin/books/create">Thêm mới</router-link>
+          <router-link to="/admin/books?mode=edit">Sửa</router-link>
         </div>
 
-        <div class="menu-group">
+        <div>
           <h4>Người dùng</h4>
-          <div class="menu-links">
-            <div class="menu-disabled" aria-disabled="true">
-              <span>Tìm kiếm</span>
-              <span class="milestone-badge future">Mốc T4</span>
-            </div>
-            <div class="menu-disabled" aria-disabled="true">
-              <span>Thêm mới</span>
-              <span class="milestone-badge future">Mốc T4</span>
-            </div>
-          </div>
+          <router-link to="/admin/users">Tìm kiếm</router-link>
+          <router-link to="/admin/users/create">Thêm mới</router-link>
+          <router-link to="/admin/users?mode=edit">Sửa</router-link>
         </div>
 
-        <div class="menu-group">
+        <div>
           <h4>Mượn / trả</h4>
-          <div class="menu-links">
-            <router-link to="/admin/loans/create">
-              <span>Mượn sách</span>
-              <span class="milestone-badge t4">T4</span>
-            </router-link>
-            <router-link to="/admin/ledger">
-              <span>Sổ cái</span>
-              <span class="milestone-badge t4">T4</span>
-            </router-link>
-          </div>
+          <router-link to="/admin/loans/create">Mượn sách</router-link>
+          <router-link to="/admin/ledger">Sổ cái</router-link>
         </div>
 
-        <div class="menu-group">
+        <div>
           <h4>Lịch sử mượn</h4>
-          <div class="menu-links">
-            <router-link to="/admin/history">
-              <span>Xem lịch sử</span>
-              <span class="milestone-badge t2">T2</span>
-            </router-link>
-          </div>
+          <router-link to="/admin/history">Xem lịch sử</router-link>
         </div>
       </div>
     </section>
@@ -87,17 +53,15 @@
 
       <div class="kpi-grid kpi-grid-4">
         <router-link to="/admin/books" class="kpi-card kpi-link">
-          <div class="kpi-label">Đầu sách / Tổng số cuốn</div>
-          <div class="kpi-value">
-            {{ dashboard.kpis.book_titles }} / {{ dashboard.kpis.book_copies }}
-          </div>
-          <div class="kpi-sub">Quản lý kho sách →</div>
+          <div class="kpi-label">Đầu sách</div>
+          <div class="kpi-value">{{ dashboard.kpis.book_titles }}</div>
+          <div class="kpi-sub">{{ dashboard.kpis.book_copies }} cuốn</div>
         </router-link>
 
         <router-link to="/admin/ledger" class="kpi-card kpi-link">
           <div class="kpi-label">Đang được mượn</div>
           <div class="kpi-value">{{ dashboard.kpis.borrowing_count }}</div>
-          <div class="kpi-sub">Phiếu chưa trả tại Sổ cái →</div>
+          <div class="kpi-sub">phiếu chưa trả</div>
         </router-link>
 
         <router-link
@@ -108,7 +72,7 @@
           <div class="kpi-label">Quá hạn</div>
           <div class="kpi-value">{{ dashboard.kpis.overdue_count }}</div>
           <div class="kpi-sub" :class="{ 'kpi-sub-danger': dashboard.kpis.overdue_count > 0 }">
-            Xem phiếu quá hạn tại Sổ cái →
+            phiếu, xem ở Sổ cái
           </div>
         </router-link>
 
@@ -117,9 +81,9 @@
           class="kpi-card kpi-link"
           :class="{ 'kpi-warn': dashboard.kpis.due_soon_count > 0 }"
         >
-          <div class="kpi-label">Đến hạn trong 3 ngày tới</div>
+          <div class="kpi-label">Đến hạn trong 3 ngày</div>
           <div class="kpi-value">{{ dashboard.kpis.due_soon_count }}</div>
-          <div class="kpi-sub">Phiếu sắp đến hạn trả →</div>
+          <div class="kpi-sub">phiếu</div>
         </router-link>
       </div>
 
@@ -148,7 +112,9 @@
               <td colspan="4" class="empty-cell">Đang tải số liệu tổng quan...</td>
             </tr>
             <tr v-else-if="dashboard.top_overdue.length === 0">
-              <td colspan="4" class="empty-cell">Hiện không có phiếu mượn nào quá hạn.</td>
+              <td colspan="4" class="empty-cell">
+                {{ errorMessage ? 'Chưa tải được dữ liệu.' : 'Hiện không có phiếu mượn nào quá hạn.' }}
+              </td>
             </tr>
             <tr v-for="item in dashboard.top_overdue" v-else :key="item.id">
               <td>
@@ -175,6 +141,7 @@
 import { onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
+import { DENIED_ROUTE } from '../../router/denied';
 import { apiRequest } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
@@ -186,11 +153,11 @@ const errorMessage = ref('');
 const dashboard = reactive({
   today: '',
   kpis: {
-    book_titles: 0,
-    book_copies: 0,
-    borrowing_count: 0,
-    overdue_count: 0,
-    due_soon_count: 0,
+    book_titles: '–',
+    book_copies: '–',
+    borrowing_count: '–',
+    overdue_count: '–',
+    due_soon_count: '–',
   },
   top_overdue: [],
 });
@@ -218,7 +185,7 @@ async function loadDashboard() {
       return;
     }
     if (err?.status === 403) {
-      await router.push('/user');
+      await router.push(DENIED_ROUTE);
       return;
     }
     errorMessage.value = err?.message || 'Không thể tải tổng quan hôm nay.';

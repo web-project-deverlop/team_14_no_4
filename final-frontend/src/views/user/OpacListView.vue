@@ -4,7 +4,7 @@
   <main class="page-stage">
     <section class="blk">
       <div class="page-head">
-        <h3>TRA CỨU SÁCH (OPAC)</h3>
+        <h3>TRA CỨU SÁCH</h3>
         <div class="page-head-actions">
           <router-link v-if="authStore.authenticated" :to="homeLink" class="btn">
             Trang chủ
@@ -36,7 +36,7 @@
               name="category_id"
               :disabled="loading"
             >
-              <option value="">-- Tất cả thể loại --</option>
+              <option value="">-- Tất cả --</option>
               <option v-for="cat in categories" :key="cat.id" :value="String(cat.id)">
                 {{ cat.name }}
               </option>
@@ -86,12 +86,13 @@
         </div>
       </form>
 
-      <p class="count">Số đầu sách tìm thấy: {{ pagination.total }}</p>
+      <p class="count">Số sách tìm thấy: {{ pagination.total }}</p>
 
       <div class="table-wrap">
         <table class="lst">
           <thead>
             <tr>
+              <th>STT</th>
               <th>Ảnh bìa</th>
               <th>Tên sách</th>
               <th>Tác giả</th>
@@ -99,7 +100,6 @@
               <th>NXB / Năm</th>
               <th class="nw">Vị trí kệ</th>
               <th>Tình trạng</th>
-              <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -109,7 +109,8 @@
             <tr v-else-if="!loading && items.length === 0">
               <td colspan="8" class="empty-cell">Không tìm thấy đầu sách phù hợp.</td>
             </tr>
-            <tr v-for="item in items" v-else :key="item.id">
+            <tr v-for="(item, idx) in items" v-else :key="item.id">
+              <td>{{ (pagination.page - 1) * pagination.per_page + idx + 1 }}</td>
               <td>
                 <button
                   v-if="item.cover_url"
@@ -119,7 +120,7 @@
                   @click="openLightbox(item)"
                 >
                   <img
-                    :src="item.cover_url"
+                    :src="buildAssetUrl(item.cover_url)"
                     :alt="`Ảnh bìa ${item.name}`"
                     class="cover-thumb"
                     loading="lazy"
@@ -128,17 +129,16 @@
                 <span v-else class="cover-empty">Không có</span>
               </td>
               <td>
-                <router-link :to="`/books/${item.id}`" class="book-title-link">
-                  {{ item.name }}
+                <router-link v-slot="{ href }" :to="`/books/${item.id}`" custom>
+                  <a :href="href" class="book-title-link" @click.exact.prevent="detailId = item.id">
+                    {{ item.name }}
+                  </a>
                 </router-link>
                 <div v-if="item.isbn" class="cell-sub">ISBN {{ item.isbn }}</div>
               </td>
               <td>{{ item.author }}</td>
               <td>{{ item.category_name }}</td>
-              <td>
-                <div>{{ item.publisher || '—' }}</div>
-                <div v-if="item.publish_year" class="cell-sub">Năm {{ item.publish_year }}</div>
-              </td>
+              <td>{{ [item.publisher, item.publish_year].filter(Boolean).join(', ') || '—' }}</td>
               <td class="nw">{{ item.shelf || '—' }}</td>
               <td class="nw">
                 <span v-if="item.available_count > 0" class="tg ok">
@@ -150,11 +150,6 @@
                   </template>
                   <template v-else>Hết sách</template>
                 </span>
-              </td>
-              <td class="act">
-                <router-link :to="`/books/${item.id}`" class="btn">
-                  Chi tiết
-                </router-link>
               </td>
             </tr>
           </tbody>
@@ -178,22 +173,28 @@
     :src="lightbox.src"
     :alt="lightbox.alt"
     :caption="lightbox.caption"
-    title="XEM ẢNH BÌA"
   />
+
+  <DetailDialog :open="detailId !== null" title="CHI TIẾT SÁCH" @close="detailId = null">
+    <BookDetail :book-id="detailId" />
+  </DetailDialog>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import AppHeader from '../../components/AppHeader.vue';
+import BookDetail from '../../components/BookDetail.vue';
+import DetailDialog from '../../components/DetailDialog.vue';
 import ImageLightbox from '../../components/ImageLightbox.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
-import { apiRequest } from '../../services/api';
+import { apiRequest, buildAssetUrl } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
 const categories = ref([]);
 const items = ref([]);
 const loading = ref(false);
 const errorMessage = ref('');
+const detailId = ref(null); // sách đang mở popup chi tiết
 
 const filters = reactive({
   category_id: '',
@@ -289,7 +290,7 @@ async function handlePaginationChange({ page, perPage }) {
 
 function openLightbox(item) {
   if (!item.cover_url) return;
-  lightbox.src = item.cover_url;
+  lightbox.src = buildAssetUrl(item.cover_url);
   lightbox.alt = `Ảnh bìa ${item.name}`;
   lightbox.caption = item.isbn ? `${item.name} — ISBN ${item.isbn}` : item.name;
   lightbox.open = true;

@@ -179,12 +179,13 @@
         </div>
       </form>
 
-      <p class="count">Số phiếu mượn tìm thấy: {{ pagination.total }}</p>
+      <p class="count">Số phiếu tìm thấy: {{ pagination.total }}</p>
 
       <div class="table-wrap">
         <table class="lst">
           <thead>
             <tr>
+              <th>STT</th>
               <th>Sách</th>
               <th>Bạn đọc</th>
               <th class="nw">Ngày mượn</th>
@@ -197,18 +198,17 @@
           </thead>
           <tbody>
             <tr v-if="loading && items.length === 0">
-              <td colspan="8" class="empty-cell">Đang tải danh sách phiếu mượn...</td>
+              <td colspan="9" class="empty-cell">Đang tải danh sách phiếu mượn...</td>
             </tr>
             <tr v-else-if="!loading && items.length === 0">
-              <td colspan="8" class="empty-cell">Không tìm thấy phiếu mượn nào phù hợp điều kiện lọc.</td>
+              <td colspan="9" class="empty-cell">Không tìm thấy phiếu mượn nào phù hợp điều kiện lọc.</td>
             </tr>
-            <tr v-for="item in items" v-else :key="item.id">
+            <tr v-for="(item, idx) in items" v-else :key="item.id">
+              <td>{{ (pagination.page - 1) * pagination.per_page + idx + 1 }}</td>
               <td>
                 <div>{{ item.book_name }}</div>
                 <div v-if="item.book_isbn" class="cell-sub">ISBN {{ item.book_isbn }}</div>
-                <div v-if="item.description" class="cell-sub note-preview">
-                  Ghi chú: {{ item.description }}
-                </div>
+                <LoanNote v-if="item.description" :text="item.description" />
               </td>
               <td>
                 <div>{{ item.user_display }}</div>
@@ -265,8 +265,8 @@
     v-model:open="dialog.open"
     :title="dialog.title"
     :message="dialog.message"
-    confirm-text="OK"
-    cancel-text="Cancel"
+    :confirm-text="dialog.type === 'renew' ? 'Gia hạn' : 'Trả'"
+    cancel-text="Hủy"
     :danger="dialog.danger"
     :loading="actionBusy"
     @confirm="confirmAction"
@@ -279,7 +279,9 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
+import LoanNote from '../../components/LoanNote.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
+import { DENIED_ROUTE } from '../../router/denied';
 import { apiRequest } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
@@ -365,8 +367,8 @@ function clearMessages() {
 function statusTagClass(statusCode) {
   if (statusCode === 'overdue') return 'qh';
   if (statusCode === 'returned_late') return 'mot';
-  if (statusCode === 'returned') return 'huy';
-  return 'ok';
+  if (statusCode === 'returned') return 'ok';
+  return 'info';
 }
 
 async function handleAuthError(err) {
@@ -376,7 +378,7 @@ async function handleAuthError(err) {
     return true;
   }
   if (err?.status === 403) {
-    await router.push('/user');
+    await router.push(DENIED_ROUTE);
     return true;
   }
   return false;
@@ -502,9 +504,12 @@ async function handlePaginationChange({ page, perPage }) {
 
 function openReturnDialog(item) {
   clearMessages();
-  let message = `Xác nhận bạn đọc ${item.user_name} trả sách "${item.book_name}"?`;
+  let message = `Xác nhận bạn đọc ${item.user_name} trả sách ${item.book_name}?`;
   if (item.status_code === 'overdue' && item.days_diff > 0) {
-    message += `\nTrả muộn ${item.days_diff} ngày.`;
+    message += `\nTrả muộn ${item.days_diff} ngày`;
+  }
+  if (item.description) {
+    message += `\nTình trạng lúc mượn: ${item.description}`;
   }
   dialog.type = 'return';
   dialog.item = item;
@@ -519,7 +524,7 @@ function openRenewDialog(item) {
   dialog.type = 'renew';
   dialog.item = item;
   dialog.title = 'Xác nhận gia hạn phiếu mượn';
-  dialog.message = `Gia hạn sách "${item.book_name}" đến ${item.new_return_plan_date}?`;
+  dialog.message = `Gia hạn sách ${item.book_name} đến ${item.new_return_plan_date}?`;
   dialog.danger = false;
   dialog.open = true;
 }
@@ -644,10 +649,5 @@ onMounted(() => {
   line-height: 1;
   cursor: pointer;
   padding: 0 4px;
-}
-
-.note-preview {
-  white-space: pre-wrap;
-  max-width: 280px;
 }
 </style>

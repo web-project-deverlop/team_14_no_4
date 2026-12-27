@@ -186,8 +186,8 @@
     v-model:open="renewDialog.open"
     title="Xác nhận tự gia hạn"
     :message="renewDialogMessage"
-    confirm-text="OK"
-    cancel-text="Cancel"
+    confirm-text="Gia hạn"
+    cancel-text="Hủy"
     :danger="false"
     :loading="renewing"
     @confirm="confirmRenew"
@@ -201,6 +201,7 @@ import { useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
+import { DENIED_ROUTE } from '../../router/denied';
 import { apiRequest } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
@@ -245,7 +246,7 @@ const renewDialogMessage = computed(() => {
 function activeStatusClass(item) {
   if (item.status_code === 'overdue') return 'qh';
   if (typeof item.days_until_due === 'number' && item.days_until_due <= 3) return 'mot';
-  return 'ok';
+  return 'info';
 }
 
 async function handleAuthError(err) {
@@ -255,7 +256,7 @@ async function handleAuthError(err) {
     return true;
   }
   if (err?.status === 403) {
-    await router.push('/admin');
+    await router.push(DENIED_ROUTE);
     return true;
   }
   return false;

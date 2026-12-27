@@ -30,6 +30,7 @@
               />
               <select
                 id="loan-reader-select"
+                aria-label="Chọn bạn đọc"
                 v-model="selectedUserId"
                 name="user_id"
                 :class="{ 'has-error': Boolean(fieldErrors.user_id) }"
@@ -55,7 +56,7 @@
                     {{ selectedReader.open_loans_count }} / {{ selectedReader.rule.max_books }} cuốn
                   </span>
                   <span>
-                    <strong>Quá hạn:</strong>
+                    <strong>Quá hạn:</strong>{{ ' ' }}
                     <span :class="selectedReader.overdue_loans_count > 0 ? 'text-danger' : ''">
                       {{ selectedReader.overdue_loans_count }} phiếu
                     </span>
@@ -87,6 +88,7 @@
               />
               <select
                 id="loan-book-select"
+                aria-label="Chọn sách"
                 v-model="selectedBookId"
                 name="book_id"
                 :class="{ 'has-error': Boolean(fieldErrors.book_id) }"
@@ -196,9 +198,10 @@
         </div>
 
         <div class="fr">
-          <label>Bạn đọc</label>
+          <label for="loan-confirm-reader">Bạn đọc</label>
           <div class="ctl">
             <input
+              id="loan-confirm-reader"
               type="text"
               :value="`${preview.user.display_name} (${preview.user.type_label})`"
               readonly
@@ -210,9 +213,10 @@
         </div>
 
         <div class="fr">
-          <label>Sách</label>
+          <label for="loan-confirm-book">Sách</label>
           <div class="ctl">
             <input
+              id="loan-confirm-book"
               type="text"
               :value="`${preview.book.name} – ${preview.book.author}`"
               readonly
@@ -226,23 +230,24 @@
         </div>
 
         <div class="fr">
-          <label>Ngày mượn</label>
+          <label for="loan-confirm-borrowed-date">Ngày mượn</label>
           <div class="ctl">
-            <input type="text" :value="preview.borrowed_date" readonly />
+            <input id="loan-confirm-borrowed-date" type="text" :value="preview.borrowed_date" readonly />
           </div>
         </div>
 
         <div class="fr">
-          <label>Hạn trả</label>
+          <label for="loan-confirm-due-date">Hạn trả</label>
           <div class="ctl">
-            <input type="text" :value="preview.return_plan_date" readonly />
+            <input id="loan-confirm-due-date" type="text" :value="preview.return_plan_date" readonly />
           </div>
         </div>
 
         <div class="fr">
-          <label>Ghi chú</label>
+          <label for="loan-confirm-description">Ghi chú</label>
           <div class="ctl">
             <textarea
+              id="loan-confirm-description"
               :value="preview.description || '(không có)'"
               rows="3"
               readonly
@@ -300,6 +305,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import StepHeader from '../../components/StepHeader.vue';
+import { DENIED_ROUTE } from '../../router/denied';
 import { apiRequest } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
@@ -388,7 +394,7 @@ async function handleAuthError(err) {
     return true;
   }
   if (err?.status === 403) {
-    await router.push('/user');
+    await router.push(DENIED_ROUTE);
     return true;
   }
   return false;

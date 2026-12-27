@@ -18,6 +18,7 @@ const LOAN_STATUS = `CASE
   WHEN t.return_actual_date IS NOT NULL THEN 'Đã trả'
   WHEN t.return_plan_date < CURDATE() THEN CONCAT('Quá hạn ', DATEDIFF(CURDATE(), t.return_plan_date), ' ngày')
   ELSE 'Đang mượn' END`;
+const TITLE = "CONCAT(b.name, COALESCE(CONCAT(' ISBN ', b.isbn), ''))"; // tên sách, dòng dưới là ISBN
 const LAST_YEAR = 't.borrowed_date BETWEEN CURDATE() - INTERVAL 12 MONTH AND CURDATE()';
 
 const lines = (query) => rows(query).map((row) => row.join(' | '));
@@ -54,7 +55,7 @@ const pageInfo = (s, text) => s.page.getByText(text, { exact: true });
 
 async function catalogue({ t, s }) {
   const table = s.page.locator('table.lst');
-  const names = async () => (await table.locator('tbody td:nth-child(3)').allInnerTexts()).join('\n');
+  const names = async () => (await table.locator('tbody .book-title-link').allInnerTexts()).join('\n');
 
   await s.goto('/books');
   await s.see('Khách mở được Tra cứu sách', s.heading('TRA CỨU SÁCH'));
@@ -62,7 +63,7 @@ async function catalogue({ t, s }) {
 
   // Ba điều kiện cùng lúc; mỗi điều kiện đều phải loại bớt sách.
   const conditions = ["c.name = 'Công nghệ thông tin'", "b.name LIKE '%người mới bắt đầu%'", `b.quantity > ${OPEN_LOANS}`];
-  const matching = (list) => lines(`SELECT b.name, b.author, c.name, CONCAT(b.publisher, ', ', b.publish_year), b.shelf, ${STOCK}
+  const matching = (list) => lines(`SELECT ${TITLE}, b.author, c.name, CONCAT(b.publisher, ', ', b.publish_year), b.shelf, ${STOCK}
     FROM books b JOIN categories c ON c.id = b.category_id WHERE ${list.join(' AND ')} ORDER BY b.id DESC`);
   const expected = matching(conditions);
   t.check('Dữ liệu mẫu: bỏ điều kiện nào cũng ra nhiều sách hơn', expected.length > 0 && conditions.every((_, skipped) =>
@@ -207,7 +208,7 @@ async function returnedLoans(s) {
     FROM book_transactions t JOIN books b ON b.id = t.book_id
     WHERE t.user_id = ${BORROWER.id} AND t.return_actual_date IS NOT NULL`);
   const pages = await readPages(s, returned, expected.length, 10);
-  // Dòng dưới tên sách là tác giả và ISBN, không so ở đây.
+  // Dòng dưới tên sách là ISBN, không so ở đây.
   const titles = rows(`SELECT DISTINCT b.name FROM book_transactions t JOIN books b ON b.id = t.book_id
     WHERE t.user_id = ${BORROWER.id}`).map(([title]) => title).sort((a, b) => b.length - a.length);
   const actual = pages.map((text) => {
@@ -325,8 +326,8 @@ function dashboardFromSql() {
   const [kpi] = lines(`SELECT (SELECT COUNT(*) FROM books), (SELECT SUM(quantity) FROM books), (SELECT COUNT(*) ${open}),
     (SELECT COUNT(*) ${open} AND t.return_plan_date < CURDATE()),
     (SELECT COUNT(*) ${open} AND t.return_plan_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 3 DAY)`);
-  const overdue = lines(`SELECT CONCAT(u.user_code, ' – ', u.name), b.name, t.return_plan_date,
-      CONCAT(DATEDIFF(CURDATE(), t.return_plan_date), ' ngày')
+  const overdue = lines(`SELECT CONCAT(u.user_code, ' – ', u.name, ' ', IF(u.type = 1, 'Giáo viên', 'Sinh viên')), ${TITLE},
+      t.return_plan_date, CONCAT('Quá hạn ', DATEDIFF(CURDATE(), t.return_plan_date), ' ngày')
     FROM book_transactions t JOIN users u ON u.id = t.user_id JOIN books b ON b.id = t.book_id
     WHERE t.return_actual_date IS NULL AND t.return_plan_date < CURDATE() ORDER BY t.return_plan_date, t.id LIMIT 5`);
   return [kpi, ...overdue].join('\n');
@@ -335,7 +336,7 @@ function dashboardFromSql() {
 async function dashboard({ t, s }) {
   await s.loginAs(ADMIN);
   const box = (label, part) =>
-    s.page.locator('.kpi').filter({ has: s.page.getByText(label, { exact: true }) }).locator(part).innerText();
+    s.page.locator('.kpi-card').filter({ has: s.page.getByText(label, { exact: true }) }).locator(part).innerText();
   const table = s.page.locator('table.lst');
 
   // Nhóm khác thêm sách, mượn và trả cùng lúc: chỉ so khi CSDL không đổi trong lúc mở trang.
@@ -344,23 +345,23 @@ async function dashboard({ t, s }) {
     await s.goto('/admin');
     await table.locator('.tg').first().waitFor();
     const kpi = [
-      await box('Đầu sách', '.v'),
-      (await box('Đầu sách', '.d')).replace(/ cuốn$/, ''),
-      await box('Đang được mượn', '.v'),
-      await box('Quá hạn', '.v'),
-      await box('Đến hạn trong 3 ngày', '.v'),
+      await box('Đầu sách', '.kpi-value'),
+      (await box('Đầu sách', '.kpi-sub')).replace(/ cuốn$/, ''),
+      await box('Đang được mượn', '.kpi-value'),
+      await box('Quá hạn', '.kpi-value'),
+      await box('Đến hạn trong 3 ngày', '.kpi-value'),
     ].join(' | ');
     const shown = [kpi, ...(await tableLines(table))].join('\n');
     if (dashboardFromSql() !== before) return 'CSDL đổi trong lúc đọc';
     return shown === before ? 'khớp' : `trang: ${shown}\nCSDL: ${before}`;
   }, 'khớp');
 
-  await s.page.locator('.kpi').filter({ hasText: 'Quá hạn' }).getByRole('link').click();
-  await s.at('Bấm số Quá hạn thì mở Sổ cái', '/admin/ledger');
+  await s.page.locator('.kpi-card').filter({ hasText: 'Quá hạn' }).click();
+  await s.at('Bấm thẻ Quá hạn thì mở Sổ cái', '/admin/ledger');
   await s.equal('Sổ cái chỉ chọn tình trạng Quá hạn', async () => {
     const states = [];
-    for (const label of ['Đang mượn', 'Quá hạn', 'Đã trả']) {
-      states.push(await s.page.getByRole('checkbox', { name: label, exact: true }).isChecked());
+    for (const label of [/^Đang mượn/, /^Quá hạn/, /^Đã trả/]) { // nhãn Quá hạn có kèm số phiếu
+      states.push(await s.page.getByRole('checkbox', { name: label }).isChecked());
     }
     return states.join();
   }, 'false,true,false');

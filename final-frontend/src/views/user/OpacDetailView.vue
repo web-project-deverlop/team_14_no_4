@@ -4,7 +4,7 @@
   <main class="page-stage">
     <section class="blk">
       <div class="page-head">
-        <h3>CHI TIẾT ĐẦU SÁCH</h3>
+        <h3>TRA CỨU SÁCH &gt; CHI TIẾT SÁCH</h3>
         <div class="page-head-actions">
           <router-link to="/books" class="btn">← Quay lại tra cứu</router-link>
           <router-link v-if="authStore.authenticated" :to="homeLink" class="btn">
@@ -33,7 +33,7 @@
             title="Bấm để xem ảnh bìa cỡ lớn"
             @click="lightboxOpen = true"
           >
-            <img :src="book.cover_url" :alt="`Ảnh bìa ${book.name}`" class="book-detail-img" />
+            <img :src="buildAssetUrl(book.cover_url)" :alt="`Ảnh bìa ${book.name}`" class="book-detail-img" />
           </button>
           <div v-else class="book-detail-placeholder">
             Không có ảnh bìa
@@ -95,10 +95,9 @@
   <ImageLightbox
     v-if="book && book.cover_url"
     v-model:open="lightboxOpen"
-    :src="book.cover_url"
+    :src="buildAssetUrl(book.cover_url)"
     :alt="`Ảnh bìa ${book.name}`"
     :caption="book.isbn ? `${book.name} — ISBN ${book.isbn}` : book.name"
-    title="XEM ẢNH BÌA"
   />
 </template>
 
@@ -107,7 +106,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import ImageLightbox from '../../components/ImageLightbox.vue';
-import { apiRequest } from '../../services/api';
+import { apiRequest, buildAssetUrl } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
 const route = useRoute();

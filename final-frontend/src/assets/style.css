@@ -483,39 +483,6 @@ textarea.has-error {
   text-decoration: underline;
 }
 
-/* Overview cards */
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  margin: 8px 0 14px;
-}
-
-.kpi {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px 12px;
-  background: #fff;
-}
-
-.kpi .k {
-  font-size: 12px;
-  color: #4A6A88;
-}
-
-.kpi .v {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--ink);
-  margin-top: 2px;
-}
-
-.kpi .d {
-  font-size: 11px;
-  color: #4A6A88;
-}
-
-/* Tables */
 table.lst {
   width: 100%;
   border-collapse: collapse;

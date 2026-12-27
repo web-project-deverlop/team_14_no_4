@@ -23,16 +23,20 @@ export function freeBook(index) {
   return { id, isbn, name, author };
 }
 
-async function pick(s, label, keyword, optionText) {
-  await s.page.getByRole('combobox', { name: label, exact: true }).fill(keyword);
-  await s.page.getByRole('option').filter({ hasText: optionText }).click();
+/** Gõ vào ô tìm, chờ danh sách bên dưới có đúng mục cần rồi chọn mục đó. */
+async function pick(s, label, list, keyword, optionText) {
+  await s.field(label).fill(keyword);
+  const select = s.field(list);
+  const option = select.locator('option', { hasText: optionText });
+  await option.waitFor({ state: 'attached' });
+  await select.selectOption(await option.getAttribute('value'));
 }
 
 /** Bước 1 của Mượn sách: chọn bạn đọc, sách và nhập ghi chú. */
 export async function fillLoan(s, { student, book, note }) {
   await s.goto('/admin/loans/create');
-  await pick(s, 'Bạn đọc', student.code, student.display);
-  await pick(s, 'Sách', book.isbn, book.name);
+  await pick(s, 'Bạn đọc', 'Chọn bạn đọc', student.code, student.display);
+  await pick(s, 'Sách', 'Chọn sách', book.isbn, `${book.name} – ${book.author}`);
   await s.field('Ghi chú').fill(note);
 }
 
