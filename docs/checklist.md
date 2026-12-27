@@ -35,15 +35,15 @@ Theo dõi đầy đủ **32 mục Bắt buộc (BB)**, **3 mục Nâng cao (NC)*
 ### Phần B-Sách & C-Mượn/Trả (TV2 — Vũ Quang Anh)
 | Trạng thái | Mã | Vai trò gốc | Nội dung kiểm tra |
 |---:|---|---|---|
-| [ ] | `No5-List` | B | `[Admin]` Sách > Tìm kiếm, lọc thể loại, lọc nhiều trạng thái Còn/Hết, tính động `borrowed_count`/`available_count` |
-| [ ] | `No5-Del` | B | `[Admin]` Sách > Xóa sách (chặn nếu đã từng có phiếu mượn kể cả đã trả, xóa file bìa) |
-| [ ] | `No6` | B | `[Admin]` Sách > Đăng ký sách mới (3 bước, bỏ `-` ISBN kiểm 10/13 số không trùng, upload bìa ≤ 2MB) |
-| [ ] | `No7` | B | `[Admin]` Sách > Sửa sách (3 bước, `quantity >= borrowed_count`, giữ ảnh cũ nếu không đổi) |
-| [ ] | `No11-Search` | C | `[Admin]` Mượn sách > Tìm bạn đọc `status = 1`, tìm sách còn cuốn, hiển thị hạn mức & hạn trả mặc định |
-| [ ] | `No11-Create` | C | `[Admin]` Mượn sách > 3 bước, kiểm đủ 4 điều kiện, khóa `SELECT ... FOR UPDATE` khi lưu |
-| [ ] | `No12-List` | C | `[Admin]` Sổ cái > Mặc định Đang mượn + Quá hạn, `ORDER BY return_plan_date ASC`, lọc đủ 4 nhóm quá hạn |
-| [ ] | `No12-Return` | C | `[Admin]` Sổ cái > Ghi nhận trả sách (`WHERE return_actual_date IS NULL`, chống trả lặp) |
-| [ ] | `No12-Renew` | C | `[Admin]` Sổ cái > Gia hạn phiếu (đúng hạn, chưa quá `max_renew`, dùng chung `loan_rule.php`) |
+| [x] | `No5-List` | B | `[Admin]` Sách > Tìm kiếm, lọc thể loại, lọc nhiều trạng thái Còn/Hết, tính động `borrowed_count`/`available_count` |
+| [x] | `No5-Del` | B | `[Admin]` Sách > Xóa sách (chặn nếu đã từng có phiếu mượn kể cả đã trả, xóa file bìa) |
+| [x] | `No6` | B | `[Admin]` Sách > Đăng ký sách mới (3 bước, bỏ `-` ISBN kiểm 10/13 số không trùng, upload bìa ≤ 2MB) |
+| [x] | `No7` | B | `[Admin]` Sách > Sửa sách (3 bước, `quantity >= borrowed_count`, giữ ảnh cũ nếu không đổi) |
+| [x] | `No11-Search` | C | `[Admin]` Mượn sách > Tìm bạn đọc `status = 1`, tìm sách còn cuốn, hiển thị hạn mức & hạn trả mặc định |
+| [x] | `No11-Create` | C | `[Admin]` Mượn sách > 3 bước, kiểm đủ 4 điều kiện, khóa `SELECT ... FOR UPDATE` khi lưu |
+| [x] | `No12-List` | C | `[Admin]` Sổ cái > Mặc định Đang mượn + Quá hạn, `ORDER BY return_plan_date ASC`, lọc đủ 4 nhóm quá hạn |
+| [x] | `No12-Return` | C | `[Admin]` Sổ cái > Ghi nhận trả sách (`WHERE return_actual_date IS NULL`, chống trả lặp) |
+| [x] | `No12-Renew` | C | `[Admin]` Sổ cái > Gia hạn phiếu (đúng hạn, chưa quá `max_renew`, dùng chung `loan_rule.php`) |
 
 ---
 
