@@ -107,6 +107,9 @@ class BookModel
                 }
             }
         }
+        if (!empty($filters['available_only'])) {
+            $statuses[] = 'available';
+        }
 
         $wantAvailable = in_array('available', $statuses, true);
         $wantOutOfStock = in_array('out_of_stock', $statuses, true);
@@ -302,7 +305,12 @@ class BookModel
             . ' b.isbn, b.name, b.author, b.publisher, b.publish_year, b.shelf,'
             . ' b.quantity, b.cover, b.description, b.created, b.updated,'
             . ' (SELECT COUNT(*) FROM book_transactions bt WHERE bt.book_id = b.id AND bt.return_actual_date IS NULL) AS borrowed_count,'
-            . ' GREATEST(0, b.quantity - (SELECT COUNT(*) FROM book_transactions bt_av WHERE bt_av.book_id = b.id AND bt_av.return_actual_date IS NULL)) AS available_count'
+            . ' GREATEST(0, b.quantity - (SELECT COUNT(*) FROM book_transactions bt_av WHERE bt_av.book_id = b.id AND bt_av.return_actual_date IS NULL)) AS available_count,'
+            . ' CASE'
+            . '   WHEN b.quantity <= (SELECT COUNT(*) FROM book_transactions bt_ex WHERE bt_ex.book_id = b.id AND bt_ex.return_actual_date IS NULL)'
+            . '   THEN (SELECT MIN(bt2.return_plan_date) FROM book_transactions bt2 WHERE bt2.book_id = b.id AND bt2.return_actual_date IS NULL)'
+            . '   ELSE NULL'
+            . ' END AS expected_return_date'
             . ' FROM books b'
             . ' INNER JOIN categories c ON c.id = b.category_id';
     }
@@ -351,6 +359,7 @@ class BookModel
             'quantity' => $quantity,
             'borrowed_count' => $borrowedCount,
             'available_count' => $availableCount,
+            'expected_return_date' => $row['expected_return_date'] !== null ? (string) $row['expected_return_date'] : null,
             'cover' => $cover,
             'cover_url' => $cover !== '' ? '/web/cover/' . $cover : '',
             'description' => $row['description'] !== null ? (string) $row['description'] : null,

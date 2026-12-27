@@ -21,6 +21,9 @@ import LoanCreateView from '../views/admin/LoanCreateView.vue';
 import LedgerView from '../views/admin/LedgerView.vue';
 import UserHomeView from '../views/user/UserHomeView.vue';
 import ProfileView from '../views/user/ProfileView.vue';
+import OpacListView from '../views/user/OpacListView.vue';
+import OpacDetailView from '../views/user/OpacDetailView.vue';
+import MyBooksView from '../views/user/MyBooksView.vue';
 
 const routes = [
   {
@@ -159,6 +162,25 @@ const routes = [
     name: 'admin-ledger',
     component: LedgerView,
     meta: { requiresAdmin: true, title: 'Sổ cái mượn – trả' },
+  },
+  // Routes T5 — TV2 (Vu Quang Anh): OPAC cong khai (No17) & Sach cua toi (No18)
+  {
+    path: '/books',
+    name: 'opac-books',
+    component: OpacListView,
+    meta: { title: 'Tra cứu sách' },
+  },
+  {
+    path: '/books/:id',
+    name: 'opac-book-detail',
+    component: OpacDetailView,
+    meta: { title: 'Chi tiết sách' },
+  },
+  {
+    path: '/user/my-books',
+    name: 'user-my-books',
+    component: MyBooksView,
+    meta: { requiresUser: true, title: 'Sách của tôi' },
   },
   {
     path: '/:pathMatch(.*)*',

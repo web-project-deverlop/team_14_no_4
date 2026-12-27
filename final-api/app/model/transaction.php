@@ -945,6 +945,246 @@ class TransactionModel
     }
 
     /**
+     * Du lieu trang Sach cua toi (No18): 3 the KPI, danh sach dang muon va lich su da tra (phan trang co dinh 10).
+     */
+    public function getUserMyBooks(int $userId, int $historyPage, string $today): array
+    {
+        $userStmt = $this->db->prepare('SELECT id, type FROM users WHERE id = :id LIMIT 1');
+        $userStmt->bindValue(':id', $userId, PDO::PARAM_INT);
+        $userStmt->execute();
+        $userRow = $userStmt->fetch();
+
+        if ($userRow === false) {
+            throw new ApiException(404, 'Không tìm thấy bạn đọc.');
+        }
+
+        $rule = loan_rule_get_by_user_type($this->db, (int) $userRow['type']);
+
+        $activeSql = 'SELECT'
+            . ' bt.id,'
+            . ' bt.book_id,'
+            . ' b.name AS book_name,'
+            . ' b.isbn AS book_isbn,'
+            . ' b.author AS book_author,'
+            . ' b.cover AS book_cover,'
+            . ' c.name AS category_name,'
+            . ' bt.user_id,'
+            . ' u.user_code AS user_code,'
+            . ' u.name AS user_name,'
+            . ' u.type AS user_type,'
+            . ' bt.borrowed_date,'
+            . ' bt.return_plan_date,'
+            . ' bt.return_actual_date,'
+            . ' bt.renew_count,'
+            . ' bt.description,'
+            . ' DATEDIFF(:today_1, bt.return_plan_date) AS overdue_days,'
+            . ' DATEDIFF(bt.return_plan_date, :today_2) AS days_until_due,'
+            . ' NULL AS late_days'
+            . ' FROM book_transactions bt'
+            . ' INNER JOIN books b ON b.id = bt.book_id'
+            . ' INNER JOIN categories c ON c.id = b.category_id'
+            . ' INNER JOIN users u ON u.id = bt.user_id'
+            . ' WHERE bt.user_id = :user_id AND bt.return_actual_date IS NULL'
+            . ' ORDER BY bt.return_plan_date ASC, bt.id ASC';
+
+        $activeStmt = $this->db->prepare($activeSql);
+        $activeStmt->bindValue(':today_1', $today, PDO::PARAM_STR);
+        $activeStmt->bindValue(':today_2', $today, PDO::PARAM_STR);
+        $activeStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $activeStmt->execute();
+
+        $rulesCache = [(int) $userRow['type'] => $rule];
+        $activeLoans = [];
+        $overdueCount = 0;
+        $nearestDueDate = null;
+
+        foreach ($activeStmt->fetchAll() as $row) {
+            $item = $this->enrichRowWithRenewInfo($row, $today, $rulesCache);
+            $daysUntilDue = (int) $row['days_until_due'];
+            $item['book_author'] = (string) $row['book_author'];
+            $item['book_cover'] = (string) $row['book_cover'];
+            $item['days_until_due'] = $daysUntilDue;
+
+            if ($item['status_code'] === 'overdue') {
+                $overdueCount += 1;
+            } elseif ($daysUntilDue === 0) {
+                $item['status_label'] = 'Hết hạn hôm nay';
+            } elseif ($daysUntilDue > 0 && $daysUntilDue <= 3) {
+                $item['status_label'] = 'Còn ' . $daysUntilDue . ' ngày';
+            }
+
+            if ($nearestDueDate === null || $item['return_plan_date'] < $nearestDueDate) {
+                $nearestDueDate = $item['return_plan_date'];
+            }
+
+            $activeLoans[] = $item;
+        }
+
+        $countHistoryStmt = $this->db->prepare(
+            'SELECT COUNT(*) FROM book_transactions WHERE user_id = :user_id AND return_actual_date IS NOT NULL'
+        );
+        $countHistoryStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $countHistoryStmt->execute();
+        $historyTotal = (int) $countHistoryStmt->fetchColumn();
+
+        $perPage = 10;
+        $totalPages = max(1, (int) ceil($historyTotal / $perPage));
+        $page = max(1, min($historyPage, $totalPages));
+        $offset = ($page - 1) * $perPage;
+
+        $historySql = 'SELECT'
+            . ' bt.id,'
+            . ' bt.book_id,'
+            . ' b.name AS book_name,'
+            . ' b.isbn AS book_isbn,'
+            . ' b.author AS book_author,'
+            . ' c.name AS category_name,'
+            . ' bt.user_id,'
+            . ' u.user_code AS user_code,'
+            . ' u.name AS user_name,'
+            . ' u.type AS user_type,'
+            . ' bt.borrowed_date,'
+            . ' bt.return_plan_date,'
+            . ' bt.return_actual_date,'
+            . ' bt.renew_count,'
+            . ' bt.description,'
+            . ' 0 AS overdue_days,'
+            . ' DATEDIFF(bt.return_actual_date, bt.return_plan_date) AS late_days'
+            . ' FROM book_transactions bt'
+            . ' INNER JOIN books b ON b.id = bt.book_id'
+            . ' INNER JOIN categories c ON c.id = b.category_id'
+            . ' INNER JOIN users u ON u.id = bt.user_id'
+            . ' WHERE bt.user_id = :user_id AND bt.return_actual_date IS NOT NULL'
+            . ' ORDER BY bt.return_actual_date DESC, bt.id DESC'
+            . ' LIMIT :limit OFFSET :offset';
+
+        $historyStmt = $this->db->prepare($historySql);
+        $historyStmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $historyStmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+        $historyStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $historyStmt->execute();
+
+        $returnedItems = [];
+        foreach ($historyStmt->fetchAll() as $row) {
+            $item = $this->normalizeDetailRow($row);
+            $item['book_author'] = (string) $row['book_author'];
+            $item['result_label'] = $item['status_code'] === 'returned_late'
+                ? 'Trả muộn ' . $item['days_diff'] . ' ngày'
+                : 'Đúng hạn';
+            $returnedItems[] = $item;
+        }
+
+        return [
+            'today' => $today,
+            'rule' => $rule,
+            'summary' => [
+                'borrowing_count' => count($activeLoans),
+                'max_books' => (int) $rule['max_books'],
+                'overdue_count' => $overdueCount,
+                'nearest_due_date' => $nearestDueDate,
+            ],
+            'active_loans' => $activeLoans,
+            'returned_history' => [
+                'items' => $returnedItems,
+                'pagination' => [
+                    'page' => $page,
+                    'per_page' => $perPage,
+                    'total' => $historyTotal,
+                    'total_pages' => $totalPages,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Tong quan hom nay cho Trang chu Admin (4 the KPI + Top 5 phieu qua han lau nhat).
+     */
+    public function getAdminDashboard(string $today): array
+    {
+        $bookStats = $this->db->query(
+            'SELECT COUNT(*) AS book_titles, COALESCE(SUM(quantity), 0) AS book_copies FROM books'
+        )->fetch() ?: ['book_titles' => 0, 'book_copies' => 0];
+
+        $loanStatsStmt = $this->db->prepare(
+            'SELECT'
+            . ' COUNT(*) AS borrowing_count,'
+            . ' COALESCE(SUM(CASE WHEN return_plan_date < :t1 THEN 1 ELSE 0 END), 0) AS overdue_count,'
+            . ' COALESCE(SUM(CASE WHEN return_plan_date >= :t2 AND return_plan_date <= DATE_ADD(:t3, INTERVAL 3 DAY) THEN 1 ELSE 0 END), 0) AS due_soon_count'
+            . ' FROM book_transactions'
+            . ' WHERE return_actual_date IS NULL'
+        );
+        $loanStatsStmt->bindValue(':t1', $today, PDO::PARAM_STR);
+        $loanStatsStmt->bindValue(':t2', $today, PDO::PARAM_STR);
+        $loanStatsStmt->bindValue(':t3', $today, PDO::PARAM_STR);
+        $loanStatsStmt->execute();
+        $loanStats = $loanStatsStmt->fetch() ?: [
+            'borrowing_count' => 0,
+            'overdue_count' => 0,
+            'due_soon_count' => 0,
+        ];
+
+        $topOverdueStmt = $this->db->prepare(
+            'SELECT'
+            . ' bt.id,'
+            . ' bt.book_id,'
+            . ' b.name AS book_name,'
+            . ' b.isbn AS book_isbn,'
+            . ' bt.user_id,'
+            . ' u.user_code AS user_code,'
+            . ' u.name AS user_name,'
+            . ' u.type AS user_type,'
+            . ' bt.borrowed_date,'
+            . ' bt.return_plan_date,'
+            . ' DATEDIFF(:today_diff, bt.return_plan_date) AS overdue_days'
+            . ' FROM book_transactions bt'
+            . ' INNER JOIN books b ON b.id = bt.book_id'
+            . ' INNER JOIN users u ON u.id = bt.user_id'
+            . ' WHERE bt.return_actual_date IS NULL AND bt.return_plan_date < :today_where'
+            . ' ORDER BY bt.return_plan_date ASC, bt.id ASC'
+            . ' LIMIT 5'
+        );
+        $topOverdueStmt->bindValue(':today_diff', $today, PDO::PARAM_STR);
+        $topOverdueStmt->bindValue(':today_where', $today, PDO::PARAM_STR);
+        $topOverdueStmt->execute();
+
+        $topOverdue = [];
+        foreach ($topOverdueStmt->fetchAll() as $row) {
+            $userCode = $row['user_code'] === null ? null : (string) $row['user_code'];
+            $userName = (string) $row['user_name'];
+            $userType = (int) $row['user_type'];
+            $overdueDays = max(1, (int) $row['overdue_days']);
+
+            $topOverdue[] = [
+                'id' => (int) $row['id'],
+                'book_id' => (int) $row['book_id'],
+                'book_name' => (string) $row['book_name'],
+                'book_isbn' => $row['book_isbn'] === null ? null : (string) $row['book_isbn'],
+                'user_id' => (int) $row['user_id'],
+                'user_code' => $userCode,
+                'user_name' => $userName,
+                'user_display' => $this->formatUserDisplay($userCode, $userName),
+                'user_type' => $userType,
+                'user_type_label' => $this->formatUserTypeLabel($userType),
+                'borrowed_date' => (string) $row['borrowed_date'],
+                'return_plan_date' => (string) $row['return_plan_date'],
+                'overdue_days' => $overdueDays,
+            ];
+        }
+
+        return [
+            'today' => $today,
+            'kpis' => [
+                'book_titles' => (int) $bookStats['book_titles'],
+                'book_copies' => (int) $bookStats['book_copies'],
+                'borrowing_count' => (int) $loanStats['borrowing_count'],
+                'overdue_count' => (int) $loanStats['overdue_count'],
+                'due_soon_count' => (int) $loanStats['due_soon_count'],
+            ],
+            'top_overdue' => $topOverdue,
+        ];
+    }
+
+    /**
      * @param array<int, array{user_type: int, max_books: int, loan_days: int, renew_days: int, max_renew: int}> $rulesCache
      */
     private function enrichRowWithRenewInfo(array $row, string $today, array &$rulesCache): array

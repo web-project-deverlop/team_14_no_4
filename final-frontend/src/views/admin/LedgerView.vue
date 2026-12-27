@@ -276,13 +276,14 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import PaginationBar from '../../components/PaginationBar.vue';
 import { apiRequest } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
+const route = useRoute();
 const router = useRouter();
 
 const items = ref([]);
@@ -583,6 +584,18 @@ async function confirmAction() {
 }
 
 onMounted(() => {
+  const rawStatus = typeof route.query.status === 'string' ? route.query.status.trim() : '';
+  if (rawStatus) {
+    const allowed = ['borrowing', 'overdue', 'returned'];
+    const parsed = rawStatus
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => allowed.includes(s));
+    if (parsed.length > 0) {
+      form.statuses = [...parsed];
+      appliedFilters.statuses = [...parsed];
+    }
+  }
   loadLedger();
 });
 </script>
