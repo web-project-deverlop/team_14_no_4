@@ -482,6 +482,12 @@ textarea.has-error {
   border: 1px solid var(--ok-line);
 }
 
+.milestone-badge.t4 {
+  color: var(--sky-d);
+  background: var(--sky-l);
+  border: 1px solid var(--line);
+}
+
 .milestone-badge.future {
   color: #5E768C;
   background: #F1F5F9;
@@ -899,4 +905,135 @@ p.center {
   textarea {
     max-width: 100%;
   }
+}
+
+/* T4 helpers: checkboxes, book covers, lightbox, loan picker */
+.chk-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+  min-height: 32px;
+}
+
+.chk-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+}
+
+.chk-item input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.cover-thumb-btn {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cover-thumb-btn:hover {
+  border-color: var(--sky);
+  box-shadow: 0 0 0 2px rgba(43, 138, 219, 0.2);
+}
+
+.cover-thumb {
+  width: 40px;
+  height: 54px;
+  object-fit: cover;
+  display: block;
+}
+
+.cover-empty {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.cover-preview-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.cover-preview-img {
+  width: 72px;
+  height: 98px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: #fff;
+  display: block;
+}
+
+.lightbox-dlg {
+  width: min(760px, 94vw);
+}
+
+.lightbox-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.lightbox-img {
+  max-width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+
+.lightbox-caption {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.picker-info {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: var(--sky-xl);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  max-width: 560px;
+}
+
+.picker-info.is-blocked {
+  background: var(--danger-bg);
+  border-color: var(--danger-line);
+}
+
+.picker-info-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.picker-warning {
+  margin-top: 6px;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.text-danger {
+  color: var(--danger);
+  font-weight: 600;
 }

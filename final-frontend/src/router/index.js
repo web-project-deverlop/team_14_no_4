@@ -6,6 +6,11 @@ import CategoryListView from '../views/admin/CategoryListView.vue';
 import CategoryCreateView from '../views/admin/CategoryCreateView.vue';
 import HistoryView from '../views/admin/HistoryView.vue';
 import HistoryDetailView from '../views/admin/HistoryDetailView.vue';
+import BookListView from '../views/admin/BookListView.vue';
+import BookCreateView from '../views/admin/BookCreateView.vue';
+import BookEditView from '../views/admin/BookEditView.vue';
+import LoanCreateView from '../views/admin/LoanCreateView.vue';
+import LedgerView from '../views/admin/LedgerView.vue';
 import UserHomeView from '../views/user/UserHomeView.vue';
 
 const routes = [
@@ -66,6 +71,37 @@ const routes = [
     component: HistoryDetailView,
     meta: { requiresAdmin: true, title: 'Chi tiết lịch sử mượn theo bạn đọc' },
     props: { targetType: 'user' },
+  },
+  // Routes T4 — TV2 (Vu Quang Anh): Sach (No5-No7) & Luu thong (No11-No12)
+  {
+    path: '/admin/books',
+    name: 'admin-books',
+    component: BookListView,
+    meta: { requiresAdmin: true, title: 'Sách — Tìm kiếm' },
+  },
+  {
+    path: '/admin/books/create',
+    name: 'admin-books-create',
+    component: BookCreateView,
+    meta: { requiresAdmin: true, title: 'Sách — Đăng ký' },
+  },
+  {
+    path: '/admin/books/:id/edit',
+    name: 'admin-books-edit',
+    component: BookEditView,
+    meta: { requiresAdmin: true, title: 'Sách — Sửa' },
+  },
+  {
+    path: '/admin/loans/create',
+    name: 'admin-loans-create',
+    component: LoanCreateView,
+    meta: { requiresAdmin: true, title: 'Mượn sách' },
+  },
+  {
+    path: '/admin/ledger',
+    name: 'admin-ledger',
+    component: LedgerView,
+    meta: { requiresAdmin: true, title: 'Sổ cái mượn – trả' },
   },
   {
     path: '/:pathMatch(.*)*',

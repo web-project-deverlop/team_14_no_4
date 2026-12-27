@@ -23,14 +23,14 @@
         <div class="menu-group">
           <h4>Sách</h4>
           <div class="menu-links">
-            <div class="menu-disabled" aria-disabled="true">
+            <router-link to="/admin/books">
               <span>Tìm kiếm</span>
-              <span class="milestone-badge future">Mốc T4</span>
-            </div>
-            <div class="menu-disabled" aria-disabled="true">
+              <span class="milestone-badge t4">T4</span>
+            </router-link>
+            <router-link to="/admin/books/create">
               <span>Thêm mới</span>
-              <span class="milestone-badge future">Mốc T4</span>
-            </div>
+              <span class="milestone-badge t4">T4</span>
+            </router-link>
           </div>
         </div>
 
@@ -51,14 +51,14 @@
         <div class="menu-group">
           <h4>Mượn / trả</h4>
           <div class="menu-links">
-            <div class="menu-disabled" aria-disabled="true">
+            <router-link to="/admin/loans/create">
               <span>Mượn sách</span>
-              <span class="milestone-badge future">Mốc T4</span>
-            </div>
-            <div class="menu-disabled" aria-disabled="true">
+              <span class="milestone-badge t4">T4</span>
+            </router-link>
+            <router-link to="/admin/ledger">
               <span>Sổ cái</span>
-              <span class="milestone-badge future">Mốc T4</span>
-            </div>
+              <span class="milestone-badge t4">T4</span>
+            </router-link>
           </div>
         </div>
 
