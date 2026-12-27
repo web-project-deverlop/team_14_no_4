@@ -48,6 +48,7 @@ export class TestEnvironment {
       filter: (file) => {
         const relative = path.relative(source, file).replaceAll('\\', '/');
         if (relative.endsWith('mail_config.local.php')) return false; // không dùng SMTP thật
+        if (/^batch\/log\/.*\.log$/.test(relative)) return false; // nhật ký của lần chạy thật
         return !/^web\/(avatar|cover)\/(?!\.gitkeep$)/.test(relative); // không cần ảnh đã tải lên
       },
     });
@@ -110,6 +111,23 @@ echo json_encode([
     const url = `http://127.0.0.1:${port}`;
     await this.#waitUntilReady(name, url, state);
     return url;
+  }
+
+  /** Chạy một script trong final-api bằng PHP dòng lệnh. */
+  runPhp(script) {
+    return new Promise((resolve, reject) => {
+      const child = spawn(config.phpBin, [path.join(this.apiDir, script)], {
+        cwd: this.#tempDir, // như cron: không chạy từ thư mục của script
+        env: this.#phpEnv(),
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+      let output = '';
+      child.stdout.on('data', (chunk) => (output += chunk));
+      child.stderr.on('data', (chunk) => (output += chunk));
+      child.on('error', reject);
+      child.on('close', (code) => resolve({ code, output }));
+    });
   }
 
   #phpEnv() {

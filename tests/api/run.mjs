@@ -22,8 +22,9 @@ import * as category from './suites/category.mjs';
 import * as browse from './suites/browse.mjs';
 import * as upload from './suites/upload.mjs';
 import * as reader from './suites/reader.mjs';
+import * as batch from './suites/batch.mjs';
 
-const ALL_SUITES = { seed, ledger, loan, book, account, mail, access, category, browse, upload, reader };
+const ALL_SUITES = { seed, ledger, loan, book, account, mail, access, category, browse, upload, reader, batch };
 const requested = process.argv.slice(2);
 const unknown = requested.filter((key) => !Object.hasOwn(ALL_SUITES, key));
 if (unknown.length > 0) {

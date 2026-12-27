@@ -30,7 +30,7 @@ team_14_no_4/
 │   ├── app/common/                 # db.php, api.php (starter), auth.php, upload.php, mail.php, loan_rule.php
 │   ├── app/model/                  # Truy vấn DB bằng PDO prepared statements
 │   ├── app/controller/             # REST JSON controllers (/app/controller/<name>.php)
-│   ├── batch/                      # Script CLI tùy chọn (NC T5)
+│   ├── batch/                      # delete_inactive_users.php (NC1), nhật ký ở batch/log/
 │   └── web/                        # Ảnh tải lên: avatar/ và cover/
 └── final-frontend/                 # Frontend Vite + Vue 3.5.x + Vue Router (cổng 5173)
 ```
@@ -64,6 +64,13 @@ npm run dev
 Truy cập trình duyệt tại **`http://localhost:5173`**.
 
 > **Lưu ý cấu hình SMTP (mốc T4 trở đi):** Không commit mật khẩu email thật lên Git. Tạo tệp cục bộ `final-api/app/common/mail_config.local.php` (đã được `.gitignore` bỏ qua).
+
+### Batch xóa tài khoản chưa kích hoạt (tùy chọn)
+`final-api/batch/delete_inactive_users.php` xóa tài khoản `status = 0` đã tạo quá 24 giờ và ghi một dòng vào `final-api/batch/log/delete_inactive_users.log`. Chạy tay (xóa thật trong CSDL `final_course`):
+```powershell
+php final-api/batch/delete_inactive_users.php
+```
+Chạy tự động mỗi giờ: thêm lệnh này vào Task Scheduler (Windows), hoặc crontab `0 * * * * php /var/www/final-api/batch/delete_inactive_users.php` (Linux).
 
 ## 4. Tài khoản demo (`sql/seed.sql`)
 
