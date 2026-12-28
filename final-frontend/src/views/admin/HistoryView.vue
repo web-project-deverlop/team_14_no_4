@@ -3,10 +3,11 @@
 
   <main class="page-stage">
     <section class="blk">
-      <h3>LỊCH SỬ MƯỢN</h3>
-
-      <div v-if="generalError" class="alert alert-error" role="alert">
-        {{ generalError }}
+      <div class="page-head">
+        <h3>LỊCH SỬ MƯỢN</h3>
+        <div class="page-head-actions">
+          <router-link to="/admin" class="btn">Trang chủ</router-link>
+        </div>
       </div>
 
       <form novalidate @submit.prevent="handleSearch">
@@ -22,7 +23,7 @@
               type="text"
               name="book"
               maxlength="100"
-              placeholder="Tên sách hoặc mã ISBN"
+              placeholder="Tên sách hoặc ISBN"
               :class="{ 'has-error': Boolean(fieldErrors.book) }"
               :disabled="loading"
             />
@@ -41,7 +42,7 @@
               type="text"
               name="reader"
               maxlength="100"
-              placeholder="Mã bạn đọc hoặc họ tên"
+              placeholder="Mã hoặc tên"
               :class="{ 'has-error': Boolean(fieldErrors.reader) }"
               :disabled="loading"
             />
@@ -92,11 +93,22 @@
             :disabled="loading"
             @click="handleReset"
           >
-            Đặt lại (12 tháng)
+            Đặt lại
           </button>
-          <router-link to="/admin" class="btn">← Trang chủ</router-link>
         </div>
       </form>
+
+      <div v-if="generalError" class="alert alert-error alert-dismissible" role="alert">
+        <span>{{ generalError }}</span>
+        <button
+          type="button"
+          class="alert-close"
+          aria-label="Đóng thông báo lỗi"
+          @click="generalError = ''"
+        >
+          ×
+        </button>
+      </div>
 
       <div class="cnt-row">
         <p class="count">{{ countLabel }}</p>
@@ -142,7 +154,7 @@
               <td>
                 <div>{{ item.book_name }}</div>
                 <div v-if="item.isbn" class="cell-sub">
-                  ISBN: {{ item.isbn }}
+                  ISBN {{ item.isbn }}
                 </div>
               </td>
               <td>{{ item.category_name }}</td>

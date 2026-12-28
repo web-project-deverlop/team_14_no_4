@@ -48,7 +48,7 @@
               type="text"
               name="book"
               maxlength="100"
-              placeholder="Tên sách hoặc mã ISBN"
+              placeholder="Tên sách hoặc ISBN"
               :class="{ 'has-error': Boolean(fieldErrors.book) }"
               :disabled="loading"
             />
@@ -67,7 +67,7 @@
               type="text"
               name="reader"
               maxlength="100"
-              placeholder="Mã bạn đọc, họ tên hoặc email"
+              placeholder="Mã, tên hoặc email"
               :class="{ 'has-error': Boolean(fieldErrors.reader) }"
               :disabled="loading"
             />
@@ -125,7 +125,7 @@
               name="overdue_group"
               :disabled="loading || !isOverdueSelected"
             >
-              <option value="">-- Tất cả nhóm quá hạn --</option>
+              <option value="">-- Tất cả --</option>
               <option value="1-3">1–3 ngày ({{ overdueCounts['1-3'] }})</option>
               <option value="4-7">4–7 ngày ({{ overdueCounts['4-7'] }})</option>
               <option value="8-14">8–14 ngày ({{ overdueCounts['8-14'] }})</option>
@@ -174,7 +174,7 @@
             {{ loading ? 'Đang tìm...' : 'Tìm kiếm' }}
           </button>
           <button type="button" class="btn" :disabled="loading" @click="handleReset">
-            Đặt lại mặc định
+            Đặt lại
           </button>
         </div>
       </form>
@@ -217,7 +217,7 @@
               <td class="nw">{{ item.borrowed_date }}</td>
               <td class="nw">{{ item.return_plan_date }}</td>
               <td class="nw">{{ item.return_actual_date || '—' }}</td>
-              <td class="num nw">{{ item.renew_count }} lần</td>
+              <td class="num nw">{{ item.renew_count }}</td>
               <td class="nw">
                 <span class="tg" :class="statusTagClass(item.status_code)">
                   {{ item.status_label }}
@@ -606,48 +606,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-bottom: 10px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-}
-
-.page-head h3 {
-  margin: 0;
-  font-size: 15px;
-  color: var(--sky-d);
-  letter-spacing: 0.02em;
-}
-
-.page-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .search-form {
   margin-bottom: 8px;
-}
-
-.alert-dismissible {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.alert-close {
-  background: none;
-  border: 0;
-  color: inherit;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 4px;
 }
 </style>

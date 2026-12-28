@@ -35,5 +35,14 @@ export async function run({ t, open }) {
 
   await s.search('Từ khóa', 'khong-co-ai-ten-nay');
   await s.see('Không có kết quả thì báo rõ', s.page.getByText('Không tìm thấy người dùng nào.', { exact: true }));
+  const [request] = await Promise.all([
+    s.page.waitForRequest((sent) => sent.url().includes('/user.php')),
+    s.button('Đặt lại').click(),
+  ]);
+  t.equal('Đặt lại thì tải danh sách không kèm bộ lọc',
+    [...new URL(request.url()).searchParams.keys()].sort().join(), 'page,per_page');
+  await s.equal('Đặt lại thì lại có 10 dòng', () => s.button('Xóa').count(), 10);
+  await s.equal('Đặt lại thì xóa hết bộ lọc', async () =>
+    (await Promise.all(['Phân loại', 'Trạng thái', 'Từ khóa'].map((label) => s.field(label).inputValue()))).join(''), '');
   await s.clean('Không có lỗi trang, console hay API');
 }

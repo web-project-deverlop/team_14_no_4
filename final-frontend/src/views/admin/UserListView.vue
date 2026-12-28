@@ -3,7 +3,13 @@
 
   <main class="page-stage">
     <section class="blk">
-      <h3>NGƯỜI DÙNG &gt; TÌM KIẾM</h3>
+      <div class="page-head">
+        <h3>NGƯỜI DÙNG &gt; TÌM KIẾM</h3>
+        <div class="page-head-actions">
+          <router-link to="/admin" class="btn">Trang chủ</router-link>
+          <router-link to="/admin/users/create" class="btn pri">+ Thêm mới</router-link>
+        </div>
+      </div>
 
       <form class="search-form" novalidate @submit.prevent="handleSearch">
         <div class="fr">
@@ -55,8 +61,8 @@
         <div class="fr">
           <label for="user-filter-reset">Yêu cầu reset</label>
           <div class="ctl">
-            <div class="ctl-row">
-              <label class="opt" for="user-filter-reset">
+            <div class="chk-group">
+              <label class="chk-item" for="user-filter-reset">
                 <input
                   id="user-filter-reset"
                   v-model="filters.reset_requested"
@@ -64,7 +70,7 @@
                   name="reset_requested"
                   :disabled="loading"
                 />
-                Chỉ hiển thị user đang yêu cầu reset mật khẩu
+                <span>Chỉ hiển thị user đang yêu cầu reset mật khẩu</span>
               </label>
             </div>
           </div>
@@ -73,6 +79,9 @@
         <div class="btns">
           <button type="submit" class="btn pri" :disabled="loading">
             {{ loading ? 'Đang tìm...' : 'Tìm kiếm' }}
+          </button>
+          <button type="button" class="btn" :disabled="loading" @click="handleReset">
+            Đặt lại
           </button>
         </div>
       </form>
@@ -105,13 +114,7 @@
         Tìm người dùng cần sửa rồi bấm nút Sửa ở dòng đó.
       </div>
 
-      <div class="cnt-row">
-        <p class="count">Số người dùng tìm thấy: {{ pagination.total }}</p>
-        <span class="list-links">
-          <router-link to="/admin/users/create">Thêm mới</router-link>
-          <router-link to="/admin">Trang chủ</router-link>
-        </span>
-      </div>
+      <p class="count">Số người dùng tìm thấy: {{ pagination.total }}</p>
 
       <div class="table-wrap">
         <table class="lst">
@@ -457,6 +460,14 @@ async function handleSearch() {
   await loadUsers();
 }
 
+async function handleReset() {
+  filters.type = '';
+  filters.status = '';
+  filters.q = '';
+  filters.reset_requested = false;
+  await handleSearch();
+}
+
 async function handlePaginationChange({ page, perPage }) {
   clearMessages();
   pagination.page = page;
@@ -529,31 +540,8 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.list-links {
-  display: inline-flex;
-  gap: 14px;
-  font-size: 13px;
-}
-
 .search-form {
   margin-bottom: 8px;
-}
-
-.alert-dismissible {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.alert-close {
-  background: none;
-  border: 0;
-  color: inherit;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 4px;
 }
 
 .name-cell {

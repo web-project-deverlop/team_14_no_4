@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div v-if="loading" class="loading-box">
+    <div v-if="loading" class="alert alert-info">
       Đang tải thông tin sách...
     </div>
 
@@ -136,22 +136,16 @@ watch(() => props.bookId, loadBook, { immediate: true });
 </script>
 
 <style scoped>
-.loading-box {
-  padding: 24px 12px;
-  text-align: center;
-  color: var(--muted);
-}
-
 .detail-layout {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 190px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
 
 .detail-cover-box {
   width: 100%;
-  aspect-ratio: 3 / 4;
+  height: 260px;
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -167,7 +161,7 @@ watch(() => props.bookId, loadBook, { immediate: true });
 
 .detail-cover-placeholder {
   width: 100%;
-  aspect-ratio: 3 / 4;
+  height: 260px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -182,41 +176,30 @@ watch(() => props.bookId, loadBook, { immediate: true });
 
 .detail-title {
   margin: 0 0 10px;
-  font-size: 20px;
+  font-size: 19px;
   line-height: 1.3;
   color: var(--ink);
 }
 
 .detail-meta {
+  display: grid;
+  gap: 8px;
   margin: 0 0 18px;
-  border: 1px solid var(--sky-l);
-  border-radius: 6px;
-  overflow: hidden;
 }
 
 .meta-row {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  border-bottom: 1px solid var(--sky-l);
-}
-
-.meta-row:last-child {
-  border-bottom: 0;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 14px;
 }
 
 .meta-row dt {
-  margin: 0;
-  padding: 8px 12px;
-  background: var(--sky-xl);
-  font-size: 13px;
   font-weight: 600;
-  color: var(--sky-d);
+  color: var(--muted);
 }
 
 .meta-row dd {
   margin: 0;
-  padding: 8px 12px;
-  font-size: 13px;
   color: var(--ink);
 }
 

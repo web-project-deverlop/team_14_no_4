@@ -68,5 +68,8 @@ export async function run({ open }) {
   await s.button('Xóa', s.dialog()).click();
   await s.see('Không xóa được thể loại đang có sách', s.error('Thể loại đang có sách, không thể xóa.'));
   await s.see('Thể loại đang có sách vẫn còn', used);
+  await s.button('Đặt lại').click();
+  await s.equal('Đặt lại thì xóa từ khóa', () => s.field('Từ khóa').inputValue(), '');
+  await s.equal('Đặt lại thì hiện lại trang đầu', () => s.button('Xóa').count(), 10);
   await s.clean('Không có lỗi trang, console hay API');
 }

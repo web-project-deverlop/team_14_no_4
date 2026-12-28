@@ -111,7 +111,7 @@
                 @change="handleAvatarChange"
               />
               <span class="hint">
-                Không bắt buộc. Chấp nhận JPG, JPEG, PNG, GIF.
+                Không bắt buộc; định dạng jpg, jpeg, png hoặc gif; tối đa 2MB
               </span>
               <div v-if="avatarPreviewUrl" class="avatar-preview-wrap">
                 <img
@@ -207,7 +207,7 @@
                 class="avatar-preview-img"
               />
             </div>
-            <input v-else type="text" value="Không chọn" readonly />
+            <input v-else type="text" value="(không có avatar)" readonly />
           </div>
         </div>
 

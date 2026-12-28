@@ -25,7 +25,7 @@
                 :class="{ 'has-error': Boolean(fieldErrors.category_id) }"
                 :disabled="submitting || loadingCategories"
               >
-                <option value="">-- Chọn thể loại --</option>
+                <option value="">-- Chọn --</option>
                 <option v-for="cat in categories" :key="cat.id" :value="String(cat.id)">
                   {{ cat.name }}
                 </option>
@@ -45,7 +45,6 @@
                 type="text"
                 name="isbn"
                 autocomplete="off"
-                placeholder="VD: 978-604-000-001-1"
                 :class="{ 'has-error': Boolean(fieldErrors.isbn) }"
                 :disabled="submitting"
               />
@@ -68,7 +67,7 @@
                 :class="{ 'has-error': Boolean(fieldErrors.name) }"
                 :disabled="submitting"
               />
-              <span class="hint">Bắt buộc, tối đa 250 ký tự</span>
+              <span class="hint">Tối đa 250 ký tự</span>
             </div>
           </div>
 
@@ -87,7 +86,7 @@
                 :class="{ 'has-error': Boolean(fieldErrors.author) }"
                 :disabled="submitting"
               />
-              <span class="hint">Bắt buộc, tối đa 250 ký tự (nhiều tác giả ngăn cách bằng dấu phẩy)</span>
+              <span class="hint">Tối đa 250 ký tự (nhiều tác giả ngăn cách bằng dấu phẩy)</span>
             </div>
           </div>
 
@@ -123,7 +122,6 @@
                 inputmode="numeric"
                 name="publish_year"
                 autocomplete="off"
-                placeholder="VD: 2024"
                 :class="{ 'has-error': Boolean(fieldErrors.publish_year) }"
                 :disabled="submitting"
               />
@@ -143,7 +141,6 @@
                 type="text"
                 name="shelf"
                 autocomplete="off"
-                placeholder="VD: A2-05"
                 :class="{ 'has-error': Boolean(fieldErrors.shelf) }"
                 :disabled="submitting"
               />
@@ -167,7 +164,7 @@
                 :class="{ 'has-error': Boolean(fieldErrors.quantity) }"
                 :disabled="submitting"
               />
-              <span class="hint">Bắt buộc, số nguyên từ 1 đến 999</span>
+              <span class="hint">Số nguyên từ 1 đến 999</span>
             </div>
           </div>
 
@@ -196,7 +193,7 @@
                   Bỏ chọn ảnh
                 </button>
               </div>
-              <span class="hint">Không bắt buộc; định dạng jpg, jpeg, png và không quá 2MB</span>
+              <span class="hint">Không bắt buộc; định dạng jpg, jpeg hoặc png; tối đa 2MB</span>
               <div v-if="coverPreviewUrl" class="cover-preview-box">
                 <img :src="coverPreviewUrl" alt="Xem trước ảnh bìa" class="cover-preview-img" />
                 <span class="hint">{{ selectedFile?.name }}</span>
@@ -214,7 +211,7 @@
                 id="book-description"
                 v-model="form.description"
                 name="description"
-                rows="4"
+                rows="5"
                 :class="{ 'has-error': Boolean(fieldErrors.description) }"
                 :disabled="submitting"
               />
@@ -226,10 +223,10 @@
             <button type="submit" class="btn pri" :disabled="submitting">
               {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
             </button>
-            <router-link to="/admin/books" class="btn">
-              Quay lại danh sách
-            </router-link>
           </div>
+          <p class="center">
+            <router-link to="/admin/books">Quay lại danh sách</router-link>
+          </p>
         </form>
       </template>
 
@@ -317,14 +314,14 @@
             <textarea
               id="book-confirm-description"
               :value="confirmedData.description || '(không nhập)'"
-              rows="4"
+              rows="5"
               readonly
             />
           </div>
         </div>
 
         <div class="btns">
-          <button type="button" class="btn" :disabled="submitting" @click="goBackToInput">
+          <button type="button" class="btn pri" :disabled="submitting" @click="goBackToInput">
             Sửa lại
           </button>
           <button type="button" class="btn pri" :disabled="submitting" @click="handleCreate">
@@ -335,35 +332,10 @@
 
       <!-- Buoc 3: Hoan tat -->
       <template v-else>
-        <div class="alert alert-success" role="status">
-          {{ successMessage }}
-        </div>
-
-        <div v-if="createdBook" class="detail-summary">
-          <p class="detail-summary-title">{{ createdBook.name }}</p>
-          <div class="detail-summary-meta">
-            <span><strong>Thể loại:</strong> {{ createdBook.category_name }}</span>
-            <span><strong>Tác giả:</strong> {{ createdBook.author }}</span>
-            <span v-if="createdBook.isbn"><strong>ISBN:</strong> {{ createdBook.isbn }}</span>
-            <span v-if="createdBook.shelf"><strong>Vị trí kệ:</strong> {{ createdBook.shelf }}</span>
-            <span><strong>Số lượng:</strong> {{ createdBook.quantity }}</span>
-          </div>
-          <div v-if="createdBook.cover_url" class="cover-preview-box" style="margin-top: 10px">
-            <img :src="buildAssetUrl(createdBook.cover_url)" :alt="createdBook.name" class="cover-preview-img" />
-          </div>
-        </div>
-
-        <div class="btns">
-          <router-link to="/admin" class="btn pri">
-            Trở về trang chủ
-          </router-link>
-          <router-link to="/admin/books" class="btn">
-            Xem danh sách sách
-          </router-link>
-          <button type="button" class="btn" @click="handleReset">
-            Đăng ký thêm
-          </button>
-        </div>
+        <p class="msg" role="status">{{ successMessage }}</p>
+        <p class="center">
+          <router-link to="/admin">Trở về trang chủ admin</router-link>
+        </p>
       </template>
     </section>
   </main>
@@ -375,7 +347,7 @@ import { useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import StepHeader from '../../components/StepHeader.vue';
 import { DENIED_ROUTE } from '../../router/denied';
-import { apiRequest, apiUpload, buildAssetUrl } from '../../services/api';
+import { apiRequest, apiUpload } from '../../services/api';
 import { authStore } from '../../stores/auth';
 
 const router = useRouter();
@@ -391,7 +363,6 @@ const categories = ref([]);
 const coverInputRef = ref(null);
 const selectedFile = ref(null);
 const coverPreviewUrl = ref('');
-const createdBook = ref(null);
 
 const form = reactive({
   category_id: '',
@@ -645,7 +616,6 @@ async function handleCreate() {
       csrfToken: authStore.csrfToken,
     });
 
-    createdBook.value = res?.data?.book ?? null;
     successMessage.value = res?.message || 'Bạn đã đăng ký thành công sách.';
     currentStep.value = 3;
   } catch (err) {
@@ -659,23 +629,6 @@ async function handleCreate() {
   } finally {
     submitting.value = false;
   }
-}
-
-function handleReset() {
-  clearErrors();
-  clearSelectedCover();
-  form.category_id = '';
-  form.isbn = '';
-  form.name = '';
-  form.author = '';
-  form.publisher = '';
-  form.publish_year = '';
-  form.shelf = '';
-  form.quantity = '';
-  form.description = '';
-  createdBook.value = null;
-  successMessage.value = 'Bạn đã đăng ký thành công sách.';
-  currentStep.value = 1;
 }
 
 onMounted(() => {

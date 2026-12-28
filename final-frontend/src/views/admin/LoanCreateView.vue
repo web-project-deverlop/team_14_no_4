@@ -24,7 +24,7 @@
                 v-model="readerQuery"
                 type="text"
                 autocomplete="off"
-                placeholder="Tìm theo mã, họ tên hoặc email bạn đọc..."
+                placeholder="Tìm theo mã, tên hoặc email"
                 :disabled="submitting"
                 @input="scheduleReaderSearch"
               />
@@ -38,7 +38,7 @@
                 @change="handleReaderSelected"
               >
                 <option value="">
-                  {{ loadingReaders ? 'Đang tải bạn đọc...' : '-- Chọn bạn đọc (đang hoạt động) --' }}
+                  {{ loadingReaders ? 'Đang tải bạn đọc...' : '-- Chọn --' }}
                 </option>
                 <option v-for="r in readers" :key="r.id" :value="String(r.id)">
                   {{ r.display_name }} ({{ r.type_label }}) — {{ r.email }}
@@ -82,7 +82,7 @@
                 v-model="bookQuery"
                 type="text"
                 autocomplete="off"
-                placeholder="Tìm theo tên sách, ISBN hoặc tác giả..."
+                placeholder="Tìm theo tên sách, tác giả hoặc ISBN"
                 :disabled="submitting"
                 @input="scheduleBookSearch"
               />
@@ -95,7 +95,7 @@
                 :disabled="submitting || loadingBooks"
               >
                 <option value="">
-                  {{ loadingBooks ? 'Đang tải danh sách sách...' : '-- Chọn sách còn trong kho --' }}
+                  {{ loadingBooks ? 'Đang tải danh sách sách...' : '-- Chọn --' }}
                 </option>
                 <option v-for="b in books" :key="b.id" :value="String(b.id)">
                   {{ b.name }} – {{ b.author }} (còn {{ b.available_count }})
@@ -169,11 +169,10 @@
                 v-model="description"
                 name="description"
                 rows="3"
-                placeholder="Tình trạng sách lúc mượn (rách bìa, ghi chú...)..."
                 :class="{ 'has-error': Boolean(fieldErrors.description) }"
                 :disabled="submitting"
               />
-              <span class="hint">Không bắt buộc, tối đa 500 ký tự</span>
+              <span class="hint">Không bắt buộc, tối đa 500 ký tự; dùng để ghi tình trạng sách lúc mượn</span>
             </div>
           </div>
 
@@ -181,13 +180,10 @@
             <button type="submit" class="btn pri" :disabled="submitting">
               {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
             </button>
-            <router-link to="/admin/ledger" class="btn">
-              Về Sổ cái
-            </router-link>
-            <router-link to="/admin" class="btn">
-              Trang chủ
-            </router-link>
           </div>
+          <p class="center">
+            <router-link to="/admin/ledger">Về Sổ cái</router-link>
+          </p>
         </form>
       </template>
 
@@ -222,10 +218,16 @@
               readonly
             />
             <span class="hint">
-              Vị trí kệ: <strong>{{ preview.book.shelf || '(chưa ghi)' }}</strong>
-              <template v-if="preview.book.isbn"> · ISBN: {{ preview.book.isbn }}</template>
-              · Còn {{ preview.book.available_count }} / {{ preview.book.quantity }} cuốn
+              <template v-if="preview.book.isbn">ISBN {{ preview.book.isbn }} · </template>
+              Còn {{ preview.book.available_count }} / {{ preview.book.quantity }} cuốn
             </span>
+          </div>
+        </div>
+
+        <div class="fr">
+          <label for="loan-confirm-shelf">Vị trí kệ</label>
+          <div class="ctl">
+            <input id="loan-confirm-shelf" type="text" :value="preview.book.shelf || '(chưa ghi)'" readonly />
           </div>
         </div>
 
@@ -248,7 +250,7 @@
           <div class="ctl">
             <textarea
               id="loan-confirm-description"
-              :value="preview.description || '(không có)'"
+              :value="preview.description || '(không nhập)'"
               rows="3"
               readonly
             />
@@ -256,7 +258,7 @@
         </div>
 
         <div class="btns">
-          <button type="button" class="btn" :disabled="submitting" @click="goBackToInput">
+          <button type="button" class="btn pri" :disabled="submitting" @click="goBackToInput">
             Sửa lại
           </button>
           <button type="button" class="btn pri" :disabled="submitting" @click="handleCreateLoan">
@@ -267,34 +269,16 @@
 
       <!-- Buoc 3: Hoan tat -->
       <template v-else-if="createdLoan">
-        <div class="alert alert-success" role="status">
+        <p class="msg" role="status">
           Đã lập phiếu mượn: <strong>{{ createdLoan.book_name }}</strong>
           cho <strong>{{ createdLoan.user_display }}</strong>,
-          hạn trả <strong>{{ createdLoan.return_plan_date }}</strong>.
-        </div>
-
-        <div class="detail-summary">
-          <p class="detail-summary-title">Thông tin phiếu mượn #{{ createdLoan.id }}</p>
-          <div class="detail-summary-meta">
-            <span><strong>Bạn đọc:</strong> {{ createdLoan.user_display }} ({{ createdLoan.user_type_label }})</span>
-            <span><strong>Sách:</strong> {{ createdLoan.book_name }}</span>
-            <span><strong>Ngày mượn:</strong> {{ createdLoan.borrowed_date }}</span>
-            <span><strong>Hạn trả:</strong> {{ createdLoan.return_plan_date }}</span>
-            <span v-if="createdLoan.description"><strong>Ghi chú:</strong> {{ createdLoan.description }}</span>
-          </div>
-        </div>
-
-        <div class="btns">
-          <button type="button" class="btn pri" @click="borrowMoreForSameReader">
-            Mượn tiếp cho bạn đọc này
-          </button>
-          <router-link to="/admin/ledger" class="btn">
-            Về Sổ cái
-          </router-link>
-          <router-link to="/admin" class="btn">
-            Trở về trang chủ
-          </router-link>
-        </div>
+          hạn trả {{ createdLoan.return_plan_date }}.
+        </p>
+        <p class="center">
+          <router-link to="/admin/loans/create" @click="borrowMoreForSameReader">Mượn tiếp cho bạn đọc này</router-link>
+          &nbsp;·&nbsp;
+          <router-link to="/admin/ledger">Về Sổ cái</router-link>
+        </p>
       </template>
     </section>
   </main>

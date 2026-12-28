@@ -21,7 +21,7 @@
               name="category_id"
               :disabled="loading"
             >
-              <option value="">-- Tất cả thể loại --</option>
+              <option value="">-- Chọn --</option>
               <option v-for="cat in categories" :key="cat.id" :value="String(cat.id)">
                 {{ cat.name }}
               </option>
@@ -38,7 +38,7 @@
               type="text"
               name="q"
               maxlength="100"
-              placeholder="Tên sách, tác giả, ISBN hoặc nhà xuất bản..."
+              placeholder="Tên sách, tác giả, ISBN, NXB"
               :disabled="loading"
             />
           </div>
@@ -426,48 +426,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-bottom: 10px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-}
-
-.page-head h3 {
-  margin: 0;
-  font-size: 15px;
-  color: var(--sky-d);
-  letter-spacing: 0.02em;
-}
-
-.page-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .search-form {
   margin-bottom: 8px;
-}
-
-.alert-dismissible {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.alert-close {
-  background: none;
-  border: 0;
-  color: inherit;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 4px;
 }
 </style>

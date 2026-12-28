@@ -273,7 +273,7 @@ async function history({ t, s }) {
       ? 'giảm dần' : counts.join();
   }, 'giảm dần');
 
-  const bookLine = lines(`SELECT CONCAT(b.name, ' ISBN: ', b.isbn), c.name, ${SUMMARY}, MAX(t.borrowed_date), 'Chi tiết'
+  const bookLine = lines(`SELECT CONCAT(b.name, ' ISBN ', b.isbn), c.name, ${SUMMARY}, MAX(t.borrowed_date), 'Chi tiết'
     FROM book_transactions t JOIN books b ON b.id = t.book_id JOIN categories c ON c.id = b.category_id
     WHERE b.id = ${bookId} AND ${LAST_YEAR} GROUP BY b.id, b.name, b.isbn, c.name`)[0];
   const listed = async () => (await tableLines(table)).join('\n');

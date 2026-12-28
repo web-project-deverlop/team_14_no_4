@@ -60,11 +60,11 @@
             <dt>Tác giả</dt>
             <dd>{{ book.author }}</dd>
 
-            <dt>Thể loại</dt>
-            <dd>{{ book.category_name }}</dd>
-
             <dt>ISBN</dt>
             <dd>{{ book.isbn || '—' }}</dd>
+
+            <dt>Thể loại</dt>
+            <dd>{{ book.category_name }}</dd>
 
             <dt>Nhà xuất bản</dt>
             <dd>{{ book.publisher || '—' }}</dd>
@@ -160,30 +160,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-bottom: 10px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-}
-
-.page-head h3 {
-  margin: 0;
-  font-size: 15px;
-  color: var(--sky-d);
-  letter-spacing: 0.02em;
-}
-
-.page-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .book-detail-layout {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);

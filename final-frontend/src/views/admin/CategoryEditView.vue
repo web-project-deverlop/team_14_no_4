@@ -5,7 +5,7 @@
     <section class="blk">
       <StepHeader title="THỂ LOẠI > SỬA" :current-step="currentStep" />
 
-      <div v-if="loadingInitial" class="loading-box">
+      <div v-if="loadingInitial" class="alert alert-info">
         Đang tải thông tin thể loại...
       </div>
 
@@ -388,11 +388,3 @@ onMounted(() => {
   loadCategory();
 });
 </script>
-
-<style scoped>
-.loading-box {
-  text-align: center;
-  color: var(--muted);
-  padding: 24px 12px;
-}
-</style>

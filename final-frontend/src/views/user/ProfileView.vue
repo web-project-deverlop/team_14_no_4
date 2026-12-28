@@ -3,13 +3,15 @@
 
   <main class="page-stage">
     <section class="blk">
-      <h3>1) THÔNG TIN TÀI KHOẢN</h3>
-
-      <div class="user">
-        <router-link to="/user/my-books">Sách của tôi</router-link>
+      <div class="page-head">
+        <h3>1) THÔNG TIN TÀI KHOẢN</h3>
+        <div class="page-head-actions">
+          <router-link to="/user" class="btn">Trang chủ</router-link>
+          <router-link to="/user/my-books" class="btn pri">Sách của tôi</router-link>
+        </div>
       </div>
 
-      <div v-if="loadingInitial" class="loading-box">
+      <div v-if="loadingInitial" class="alert alert-info">
         Đang tải thông tin hồ sơ...
       </div>
 
@@ -114,7 +116,7 @@
                 :disabled="savingProfile"
                 @change="handleFileChange"
               />
-              <span class="hint">Định dạng jpg, jpeg, png hoặc gif; dung lượng tối đa 2MB. Không chọn nếu giữ ảnh cũ</span>
+              <span class="hint">Không chọn nếu giữ ảnh cũ (định dạng jpg, jpeg, png hoặc gif; tối đa 2MB)</span>
             </div>
           </div>
 
@@ -534,12 +536,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.loading-box {
-  text-align: center;
-  color: var(--muted);
-  padding: 24px 12px;
-}
-
 .avatar-preview-wrap {
   display: inline-flex;
   align-items: center;

@@ -3,16 +3,15 @@
 
   <main class="page-stage">
     <section class="blk">
-      <h3>CHI TIẾT LỊCH SỬ MƯỢN</h3>
+      <div class="page-head">
+        <h3>CHI TIẾT LỊCH SỬ MƯỢN</h3>
+        <div class="page-head-actions">
+          <router-link :to="backToHistoryRoute" class="btn">← Quay lại lịch sử mượn</router-link>
+          <router-link to="/admin" class="btn">Trang chủ</router-link>
+        </div>
+      </div>
 
       <HistoryDetail :target-type="targetType" :target-id="targetId" :filters="filters" />
-
-      <div class="btns l">
-        <router-link :to="backToHistoryRoute" class="btn pri">
-          ← Quay lại Lịch sử mượn
-        </router-link>
-        <router-link to="/admin" class="btn">Trang chủ</router-link>
-      </div>
     </section>
   </main>
 </template>

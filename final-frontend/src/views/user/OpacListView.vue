@@ -22,10 +22,6 @@
         Tra cứu công khai kho sách thư viện. Bạn đọc mang thẻ đến quầy thủ thư để thực hiện mượn và trả sách.
       </p>
 
-      <div v-if="errorMessage" class="alert alert-error" role="alert">
-        {{ errorMessage }}
-      </div>
-
       <form class="search-form" novalidate @submit.prevent="handleSearch">
         <div class="fr">
           <label for="opac-category">Thể loại</label>
@@ -53,7 +49,7 @@
               type="text"
               name="q"
               maxlength="100"
-              placeholder="Tên sách, tác giả, ISBN hoặc nhà xuất bản..."
+              placeholder="Tên sách, tác giả, ISBN, NXB"
               :disabled="loading"
             />
           </div>
@@ -85,6 +81,18 @@
           </button>
         </div>
       </form>
+
+      <div v-if="errorMessage" class="alert alert-error alert-dismissible" role="alert">
+        <span>{{ errorMessage }}</span>
+        <button
+          type="button"
+          class="alert-close"
+          aria-label="Đóng thông báo lỗi"
+          @click="errorMessage = ''"
+        >
+          ×
+        </button>
+      </div>
 
       <p class="count">Số sách tìm thấy: {{ pagination.total }}</p>
 
@@ -302,30 +310,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-bottom: 10px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-.page-head h3 {
-  margin: 0;
-  font-size: 15px;
-  color: var(--sky-d);
-  letter-spacing: 0.02em;
-}
-
-.page-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .opac-note {
   margin: 0 0 14px;
   font-size: 13px;

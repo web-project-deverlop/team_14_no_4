@@ -151,7 +151,7 @@
                 :disabled="submitting"
                 @change="handleFileChange"
               />
-              <span class="hint">Định dạng jpg, jpeg, png hoặc gif; dung lượng tối đa 2MB</span>
+              <span class="hint">Định dạng jpg, jpeg, png hoặc gif; tối đa 2MB</span>
               <div v-if="avatarPreviewUrl" class="avatar-preview-wrap">
                 <img
                   :src="avatarPreviewUrl"

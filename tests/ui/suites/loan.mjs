@@ -29,29 +29,34 @@ export async function run({ open }) {
   await s.see('Bước 2 là xác nhận thông tin', s.heading('2) XÁC NHẬN THÔNG TIN'));
   await s.equal('Bước 2 hiện bạn đọc', () => s.field('Bạn đọc').inputValue(), `${student.display} (Sinh viên)`);
   await s.equal('Bước 2 hiện sách', () => s.field('Sách').inputValue(), `${book.name} – ${book.author}`);
+  await s.equal('Bước 2 hiện vị trí kệ', () => s.field('Vị trí kệ').inputValue(), book.shelf || '(chưa ghi)');
   await s.equal('Bước 2 hiện ghi chú', () => s.field('Ghi chú').inputValue(), NOTE);
   await s.button('Lưu phiếu mượn').click();
   await s.see('Lập phiếu thành công', s.message(`Đã lập phiếu mượn: ${book.name} cho ${student.display}, hạn trả ${due}.`));
+  await s.link('Mượn tiếp cho bạn đọc này').click();
+  await s.see('Mượn tiếp thì về bước 1', s.heading('1) NHẬP THÔNG TIN'));
+  await s.equal('Mượn tiếp thì giữ bạn đọc', () => s.field('Chọn bạn đọc').inputValue(), student.id);
+  await s.equal('Mượn tiếp thì chọn lại sách', () => s.field('Chọn sách').inputValue(), '');
 
   const row = await findInLedger(s, { student, book });
   await s.see('Sổ cái có phiếu mới', row);
   const cells = (from, to) => async () =>
     (await row.locator('td').allInnerTexts()).slice(from, to).map((text) => text.trim()).join(' | ');
-  await s.equal('Ngày mượn, hạn trả, ngày trả, gia hạn, tình trạng', cells(3, 8), `${today} | ${due} | — | 0 lần | Đang mượn`);
+  await s.equal('Ngày mượn, hạn trả, ngày trả, gia hạn, tình trạng', cells(3, 8), `${today} | ${due} | — | 0 | Đang mượn`);
   await s.see('Sổ cái hiện ghi chú', row.getByText(`Ghi chú: ${NOTE}`, { exact: true }));
   await s.gone('Ghi chú ngắn không có nút Xem thêm', s.button('Xem thêm', row));
 
   await s.button('Gia hạn', row).click();
   await s.see('Hộp thoại gia hạn nêu hạn mới', s.dialog().getByText(`Gia hạn sách ${book.name} đến ${renewedDue}?`, { exact: true }));
   await s.button('Gia hạn', s.dialog()).click();
-  await s.equal('Gia hạn thì hạn trả thêm 7 ngày', cells(4, 8), `${renewedDue} | — | 1 lần | Đang mượn`);
+  await s.equal('Gia hạn thì hạn trả thêm 7 ngày', cells(4, 8), `${renewedDue} | — | 1 | Đang mượn`);
   await s.see('Báo gia hạn thành công', s.message('Gia hạn phiếu mượn thành công.'));
   await s.gone('Hết lượt thì không còn nút Gia hạn', s.button('Gia hạn', row));
 
   await s.button('Trả', row).click();
   await s.see('Hộp thoại trả nêu bạn đọc và sách', s.dialog().getByText(`Xác nhận bạn đọc ${student.name} trả sách ${book.name}?`));
   await s.button('Trả', s.dialog()).click();
-  await s.equal('Trả xong thì ghi ngày trả là hôm nay', cells(5, 8), `${today} | 1 lần | Đã trả`);
+  await s.equal('Trả xong thì ghi ngày trả là hôm nay', cells(5, 8), `${today} | 1 | Đã trả`);
   await s.see('Báo trả sách thành công', s.message('Xác nhận trả sách thành công.'));
   await s.gone('Trả xong thì không còn nút Trả', s.button('Trả', row));
   await s.clean('Không có lỗi trang, console hay API');

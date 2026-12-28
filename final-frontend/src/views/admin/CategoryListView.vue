@@ -3,7 +3,13 @@
 
   <main class="page-stage">
     <section class="blk">
-      <h3>THỂ LOẠI &gt; TÌM KIẾM</h3>
+      <div class="page-head">
+        <h3>THỂ LOẠI &gt; TÌM KIẾM</h3>
+        <div class="page-head-actions">
+          <router-link to="/admin" class="btn">Trang chủ</router-link>
+          <router-link to="/admin/categories/create" class="btn pri">+ Thêm mới</router-link>
+        </div>
+      </div>
 
       <form class="search-form" novalidate @submit.prevent="handleSearch">
         <div class="fr">
@@ -22,6 +28,9 @@
         <div class="btns">
           <button type="submit" class="btn pri" :disabled="loading">
             {{ loading ? 'Đang tìm...' : 'Tìm kiếm' }}
+          </button>
+          <button type="button" class="btn" :disabled="loading" @click="handleReset">
+            Đặt lại
           </button>
         </div>
       </form>
@@ -54,13 +63,7 @@
         Tìm thể loại cần sửa rồi bấm nút Sửa ở dòng đó.
       </div>
 
-      <div class="cnt-row">
-        <p class="count">Số thể loại tìm thấy: {{ pagination.total }}</p>
-        <span class="list-links">
-          <router-link to="/admin/categories/create">Thêm mới</router-link>
-          <router-link to="/admin">Trang chủ</router-link>
-        </span>
-      </div>
+      <p class="count">Số thể loại tìm thấy: {{ pagination.total }}</p>
 
       <div class="table-wrap">
         <table class="lst">
@@ -69,8 +72,8 @@
               <th>STT</th>
               <th>Mã</th>
               <th>Tên thể loại</th>
-              <th>Thứ tự</th>
-              <th>Số đầu sách</th>
+              <th class="num">Thứ tự</th>
+              <th class="num">Số đầu sách</th>
               <th>Thao tác</th>
             </tr>
           </thead>
@@ -85,8 +88,8 @@
               <td>{{ (pagination.page - 1) * pagination.per_page + idx + 1 }}</td>
               <td>{{ item.code }}</td>
               <td>{{ item.name }}</td>
-              <td>{{ item.sort_order }}</td>
-              <td>{{ item.book_count }}</td>
+              <td class="num">{{ item.sort_order }}</td>
+              <td class="num">{{ item.book_count }}</td>
               <td class="act">
                 <button
                   type="button"
@@ -217,6 +220,11 @@ async function handleSearch() {
   await loadCategories();
 }
 
+async function handleReset() {
+  keywordInput.value = '';
+  await handleSearch();
+}
+
 async function handlePaginationChange({ page, perPage }) {
   clearMessages();
   pagination.page = page;
@@ -276,30 +284,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.list-links {
-  display: inline-flex;
-  gap: 14px;
-  font-size: 13px;
-}
-
 .search-form {
   margin-bottom: 8px;
-}
-
-.alert-dismissible {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.alert-close {
-  background: none;
-  border: 0;
-  color: inherit;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 4px;
 }
 </style>

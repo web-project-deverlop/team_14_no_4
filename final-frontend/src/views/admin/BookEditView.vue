@@ -29,7 +29,7 @@
                 :class="{ 'has-error': Boolean(fieldErrors.category_id) }"
                 :disabled="submitting"
               >
-                <option value="">-- Chọn thể loại --</option>
+                <option value="">-- Chọn --</option>
                 <option v-for="cat in categories" :key="cat.id" :value="String(cat.id)">
                   {{ cat.name }}
                 </option>
@@ -71,7 +71,7 @@
                 :class="{ 'has-error': Boolean(fieldErrors.name) }"
                 :disabled="submitting"
               />
-              <span class="hint">Bắt buộc, tối đa 250 ký tự</span>
+              <span class="hint">Tối đa 250 ký tự</span>
             </div>
           </div>
 
@@ -90,7 +90,7 @@
                 :class="{ 'has-error': Boolean(fieldErrors.author) }"
                 :disabled="submitting"
               />
-              <span class="hint">Bắt buộc, tối đa 250 ký tự</span>
+              <span class="hint">Tối đa 250 ký tự</span>
             </div>
           </div>
 
@@ -169,7 +169,7 @@
                 :disabled="submitting"
               />
               <span class="hint">
-                Số nguyên 1–999. Hiện đang có <strong>{{ borrowedCount }}</strong> cuốn được mượn
+                Số nguyên từ 1 đến 999. Hiện đang có <strong>{{ borrowedCount }}</strong> cuốn được mượn
                 (số lượng phải ≥ {{ Math.max(1, borrowedCount) }}).
               </span>
             </div>
@@ -200,7 +200,7 @@
                   Giữ ảnh cũ
                 </button>
               </div>
-              <span class="hint">Không chọn ảnh mới sẽ giữ nguyên ảnh bìa hiện tại (jpg, jpeg, png ≤ 2MB)</span>
+              <span class="hint">Không chọn nếu giữ ảnh cũ (định dạng jpg, jpeg hoặc png; tối đa 2MB)</span>
               <div v-if="activePreviewUrl" class="cover-preview-box">
                 <button
                   type="button"
@@ -227,7 +227,7 @@
                 id="edit-book-description"
                 v-model="form.description"
                 name="description"
-                rows="4"
+                rows="5"
                 :class="{ 'has-error': Boolean(fieldErrors.description) }"
                 :disabled="submitting"
               />
@@ -239,10 +239,10 @@
             <button type="submit" class="btn pri" :disabled="submitting">
               {{ submitting ? 'Đang kiểm tra...' : 'Xác nhận' }}
             </button>
-            <router-link to="/admin/books" class="btn">
-              Quay lại danh sách
-            </router-link>
           </div>
+          <p class="center">
+            <router-link to="/admin/books">Quay lại danh sách</router-link>
+          </p>
         </form>
       </template>
 
@@ -332,14 +332,14 @@
             <textarea
               id="edit-book-confirm-description"
               :value="confirmedData.description || '(không nhập)'"
-              rows="4"
+              rows="5"
               readonly
             />
           </div>
         </div>
 
         <div class="btns">
-          <button type="button" class="btn" :disabled="submitting" @click="goBackToInput">
+          <button type="button" class="btn pri" :disabled="submitting" @click="goBackToInput">
             Sửa lại
           </button>
           <button type="button" class="btn pri" :disabled="submitting" @click="handleUpdate">
@@ -350,33 +350,10 @@
 
       <!-- Buoc 3: Hoan tat -->
       <template v-else>
-        <div class="alert alert-success" role="status">
-          {{ successMessage }}
-        </div>
-
-        <div v-if="updatedBook" class="detail-summary">
-          <p class="detail-summary-title">{{ updatedBook.name }}</p>
-          <div class="detail-summary-meta">
-            <span><strong>Thể loại:</strong> {{ updatedBook.category_name }}</span>
-            <span><strong>Tác giả:</strong> {{ updatedBook.author }}</span>
-            <span v-if="updatedBook.isbn"><strong>ISBN:</strong> {{ updatedBook.isbn }}</span>
-            <span v-if="updatedBook.shelf"><strong>Vị trí kệ:</strong> {{ updatedBook.shelf }}</span>
-            <span><strong>Số lượng:</strong> {{ updatedBook.quantity }}</span>
-            <span><strong>Còn lại:</strong> {{ updatedBook.available_count }}</span>
-          </div>
-          <div v-if="updatedBook.cover_url" class="cover-preview-box" style="margin-top: 10px">
-            <img :src="buildAssetUrl(updatedBook.cover_url)" :alt="updatedBook.name" class="cover-preview-img" />
-          </div>
-        </div>
-
-        <div class="btns">
-          <router-link to="/admin" class="btn pri">
-            Trở về trang chủ
-          </router-link>
-          <router-link to="/admin/books" class="btn">
-            Xem danh sách sách
-          </router-link>
-        </div>
+        <p class="msg" role="status">{{ successMessage }}</p>
+        <p class="center">
+          <router-link to="/admin">Trở về trang chủ admin</router-link>
+        </p>
       </template>
     </section>
   </main>
@@ -420,7 +397,6 @@ const existingCoverUrl = ref('');
 const coverInputRef = ref(null);
 const selectedFile = ref(null);
 const coverPreviewUrl = ref('');
-const updatedBook = ref(null);
 const lightboxOpen = ref(false);
 
 const activePreviewUrl = computed(() => coverPreviewUrl.value || existingCoverUrl.value);
@@ -730,7 +706,6 @@ async function handleUpdate() {
       csrfToken: authStore.csrfToken,
     });
 
-    updatedBook.value = res?.data?.book ?? null;
     successMessage.value = res?.message || 'Bạn đã cập nhật thành công sách.';
     currentStep.value = 3;
   } catch (err) {

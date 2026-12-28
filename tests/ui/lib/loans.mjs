@@ -15,12 +15,12 @@ export function freeStudent(index) {
 
 /** Sách có ISBN (để tìm đúng một kết quả), còn cuốn và chưa ai đang mượn; mỗi nhóm một đầu sách. */
 export function freeBook(index) {
-  const [id, isbn, name, author] = rows(`
-    SELECT b.id, b.isbn, b.name, b.author FROM books b
+  const [id, isbn, name, author, shelf] = rows(`
+    SELECT b.id, b.isbn, b.name, b.author, COALESCE(b.shelf, '') FROM books b
     WHERE b.isbn IS NOT NULL AND b.quantity > 0
       AND NOT EXISTS (SELECT 1 FROM book_transactions t WHERE t.book_id = b.id AND t.return_actual_date IS NULL)
     ORDER BY b.id LIMIT ${index}, 1`)[0];
-  return { id, isbn, name, author };
+  return { id, isbn, name, author, shelf };
 }
 
 /** Gõ vào ô tìm, chờ danh sách bên dưới có đúng mục cần rồi chọn mục đó. */
